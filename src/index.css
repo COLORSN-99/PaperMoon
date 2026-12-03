@@ -1,0 +1,412 @@
+/* Hermes Agent Cobalt × Multi-Material Textures × Astryx Layer Order */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "./themes/hermes-theme.css";
+@import "@astryxdesign/core/tailwind-theme.css";
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-background-body);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-body);
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-style: normal;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  input,
+  textarea,
+  select {
+    user-select: text;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent-muted);
+    color: var(--color-text-primary);
+  }
+}
+
+@layer components {
+  .hermes-display {
+    font-family: var(--font-family-heading);
+    font-style: normal;
+    letter-spacing: -0.01em;
+  }
+
+  .hermes-section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--color-text-accent);
+  }
+
+  /* Material 1: 4px Electric Cobalt Perimeter Window Frame (echoes --hw-frame) */
+  .hermes-viewport-frame {
+    box-shadow: inset 0 0 0 4px var(--hermes-frame-bar);
+    padding: 4px;
+  }
+
+  /* Material 2A: Archival Print Paper Canvas with subtle cotton grain + micro-grid */
+  .hermes-paper-canvas {
+    background-color: var(--color-background-surface);
+    background-image:
+      radial-gradient(circle at 0.5px 0.5px, var(--hermes-dot-color) 0.75px, transparent 0),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+    background-size: 24px 24px, 120px 120px;
+  }
+
+  /* Material 2B: Sidebar Blueprint Micro-Dot Rail */
+  .hermes-dot-rail {
+    background-color: var(--color-background-body);
+    background-image:
+      radial-gradient(circle at 1px 1px, var(--hermes-dot-color) 0.9px, transparent 0);
+    background-size: 14px 14px;
+  }
+
+  /* Material 3: Electric Cobalt Engraving Plate (Nous Research hero & stage plate) */
+  .hermes-cobalt-plate {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--hermes-plate-bg);
+    border: 1px solid var(--hermes-plate-border);
+    border-radius: var(--radius-sm);
+    color: var(--hermes-plate-ink);
+  }
+
+  /* Subtle halftone dot band on plate edges */
+  .hermes-halftone-band {
+    background-image:
+      radial-gradient(circle, var(--hermes-plate-line) 1px, transparent 1.1px);
+    background-size: 6px 6px;
+  }
+
+  /* Sharp 0px-radius inverted button inside Cobalt Print Plate (exact .landing-cta) */
+  .hermes-plate-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 0px;
+    background-color: var(--hermes-plate-btn-bg);
+    color: var(--hermes-plate-btn-ink);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), transform 120ms;
+  }
+
+  .hermes-plate-cta:hover:not(:disabled) {
+    background-color: #ffffff;
+  }
+
+  .hermes-plate-cta:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .hermes-plate-cta:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .hermes-plate-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 0px;
+    background-color: var(--hermes-plate-btn-ghost);
+    color: var(--hermes-plate-ink);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), transform 120ms;
+  }
+
+  .hermes-plate-ghost:hover:not(:disabled) {
+    background-color: var(--hermes-plate-btn-ghost-hover);
+  }
+
+  .hermes-plate-ghost:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* Material 4: Deep-Cobalt Hardware Enclosure (echoes .hw-install-terminal-body) */
+  .hermes-hardware-bar {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 4px;
+    border-radius: var(--radius-lg);
+    background-color: var(--hermes-hardware-bg);
+    border: 1px solid var(--hermes-console-border);
+  }
+
+  .hermes-hardware-tab {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-family-code);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--hermes-console-secondary);
+    background-color: var(--hermes-hardware-tab);
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms;
+  }
+
+  .hermes-hardware-tab:hover {
+    background-color: var(--hermes-hardware-tab-hover);
+    color: var(--hermes-console-text);
+  }
+
+  .hermes-hardware-tab[data-active="true"] {
+    background-color: var(--hermes-hardware-active);
+    color: var(--hermes-plate-ink);
+    font-weight: 600;
+  }
+
+  /* Material 5: Crisp Drafting Vellum Spec Sheet + Corner Registration Ticks */
+  .hermes-spec-sheet {
+    position: relative;
+    background-color: var(--color-background-card);
+    border: 1px solid var(--color-border-emphasized);
+    border-radius: var(--radius-sm);
+  }
+
+  .hermes-reg-corners {
+    position: relative;
+  }
+
+  .hermes-reg-corners::before,
+  .hermes-reg-corners::after {
+    content: "";
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    pointer-events: none;
+    border-color: var(--hermes-tick-color);
+  }
+
+  .hermes-reg-corners::before {
+    top: -1px;
+    left: -1px;
+    border-top: 1.5px solid var(--hermes-tick-color);
+    border-left: 1.5px solid var(--hermes-tick-color);
+  }
+
+  .hermes-reg-corners::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 1.5px solid var(--hermes-tick-color);
+    border-right: 1.5px solid var(--hermes-tick-color);
+  }
+
+  /* Architectural 45° blueprint hatch for unallocated / empty operational slots */
+  .hermes-empty-hatch {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      transparent,
+      transparent 7px,
+      var(--hermes-hatch-color) 7px,
+      var(--hermes-hatch-color) 8px
+    );
+  }
+
+  /* Subtle cobalt dithered hairline divider */
+  .hermes-dotted-rule {
+    height: 1px;
+    background-image: linear-gradient(
+      to right,
+      var(--color-border-emphasized) 45%,
+      transparent 45%
+    );
+    background-size: 6px 1px;
+    background-repeat: repeat-x;
+  }
+
+  /* Signature Corner Page-Fold Theme Toggle (echoes .marketing-theme-fold) */
+  .hermes-corner-fold {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--color-border-emphasized);
+    border-radius: 0px;
+    background: linear-gradient(
+      225deg,
+      var(--hermes-fold-back) 0%,
+      var(--hermes-fold-back) 48%,
+      var(--hermes-fold-face) 48%,
+      var(--hermes-fold-face) 51%,
+      var(--color-background-card) 51%,
+      var(--color-background-card) 100%
+    );
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms;
+  }
+
+  .hermes-corner-fold:hover {
+    border-color: var(--color-accent);
+    transform: translate(-1px, 1px);
+  }
+
+  .hermes-corner-fold:active {
+    transform: scale(0.95);
+  }
+
+  .hermes-surface {
+    background-color: var(--color-background-card);
+    border: 1px solid var(--color-border-emphasized);
+    border-radius: var(--radius-sm);
+  }
+
+  .hermes-field {
+    background-color: var(--color-background-card);
+    border: 1px solid var(--color-border-emphasized);
+    border-radius: var(--radius-md);
+    color: var(--color-text-primary);
+    transition-property: border-color, background-color;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .hermes-field::placeholder {
+    color: var(--color-text-disabled);
+  }
+
+  .hermes-field:hover {
+    border-color: var(--color-text-accent);
+  }
+
+  .hermes-field:focus {
+    border-color: var(--color-accent);
+    outline: none;
+  }
+
+  select.hermes-field {
+    height: 36px;
+    line-height: 18px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    padding-left: 12px;
+    padding-right: 10px;
+  }
+
+  .hermes-row {
+    border-bottom: 1px solid var(--color-border);
+    transition-property: background-color;
+    transition-duration: 140ms;
+  }
+
+  .hermes-row:hover {
+    background-color: var(--color-overlay-hover);
+  }
+
+  .hermes-pressable {
+    cursor: pointer;
+    transition-property: background-color, border-color, color, transform, opacity;
+    transition-duration: 140ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .hermes-pressable:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .hermes-img-frame {
+    outline: 1px solid var(--hermes-image-outline);
+    outline-offset: -1px;
+  }
+
+  .hermes-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hermes-tag-buster {
+    background-color: var(--fgo-buster-bg);
+    color: var(--fgo-buster);
+  }
+
+  .hermes-tag-arts {
+    background-color: var(--fgo-arts-bg);
+    color: var(--fgo-arts);
+  }
+
+  .hermes-tag-quick {
+    background-color: var(--fgo-quick-bg);
+    color: var(--fgo-quick);
+  }
+
+  .hermes-tag-gold {
+    background-color: var(--fgo-gold-bg);
+    color: var(--fgo-gold);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-emphasized);
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+}

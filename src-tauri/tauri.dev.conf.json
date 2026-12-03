@@ -1,0 +1,31 @@
+{
+  "productName": "PaperMoon Dev",
+  "identifier": "com.papermoon.app.dev",
+  "build": {
+    "beforeDevCommand": "VITE_PORT=1421 pnpm dev",
+    "devUrl": "http://127.0.0.1:1421",
+    "beforeBuildCommand": "",
+    "frontendDist": "http://127.0.0.1:1421"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "[DEV] PaperMoon · FGO 自动化控制台",
+        "width": 1340,
+        "height": 860,
+        "minWidth": 1080,
+        "minHeight": 720,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"]
+  }
+}

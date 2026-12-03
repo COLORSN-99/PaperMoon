@@ -1,0 +1,136 @@
+/*
+ * Hermes Agent (Nous Research) Multi-Material Custom Theme for @astryxdesign/core
+ * Reference: https://hermes-agent.nousresearch.com/
+ *
+ * 5-Material System:
+ *   1. Viewport Frame      (#0000f2 electric cobalt perimeter + corner page-fold)
+ *   2. Archival Paper      (#f2f3f8 cotton grain / #eaecf6 micro-dot rail)
+ *   3. Cobalt Print Plate  (#0000f2 light / #141852 dark + geometric line engraving)
+ *   4. Hardware Enclosure  (#0c0d36 segmented tab bar & terminal + #edff45 micro-LED)
+ *   5. Drafting Spec Sheet (#ffffff vellum / #1b1d38 dark + cobalt hairlines + hatch)
+ */
+
+@layer astryx-theme {
+  html[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  @scope ([data-astryx-theme="hermes"]) to ([data-astryx-theme]) {
+    :scope {
+      /* Typography — Hermes Agent Condensed Display + Mona Sans Neo-Grotesque */
+      --font-family-heading: "Oswald", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      --font-family-body: "Mona Sans Variable", "Mona Sans", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-family-code: "SF Mono", ui-monospace, Menlo, Monaco, monospace;
+
+      /* Material 2 & 5 Surfaces — Archival Paper vs Crisp Drafting Vellum */
+      --color-background-body: light-dark(#e9ecf5, #0e1022);
+      --color-background-surface: light-dark(#f5f6fb, #15172e);
+      --color-background-card: light-dark(#ffffff, #1b1e3b);
+      --color-background-popover: light-dark(#ffffff, #1f2242);
+      --color-background-muted: light-dark(#e1e5f5, #21254a);
+
+      /* Hermes Electric Cobalt — Signature Print-Plate Accent */
+      --color-accent: light-dark(#0000f2, #364eff);
+      --color-accent-muted: light-dark(rgba(0, 0, 242, 0.09), rgba(54, 78, 255, 0.24));
+      --color-on-accent: light-dark(#f2f2f2, #f2f2f2);
+      --color-text-accent: light-dark(#0000f2, #849eff);
+      --color-icon-accent: light-dark(#0000f2, #849eff);
+
+      /* Ink Hierarchy — Deep Cobalt Navy (Light) / Crisp Archival White (Dark) */
+      --color-text-primary: light-dark(#0a0b29, #f2f3f8);
+      --color-text-secondary: light-dark(#4e5378, #a4a9ce);
+      --color-text-disabled: light-dark(#8f94b5, #62678f);
+      --color-icon-primary: light-dark(#0a0b29, #f2f3f8);
+      --color-icon-secondary: light-dark(#565b84, #9da3ca);
+      --color-icon-disabled: light-dark(#8f94b5, #62678f);
+
+      /* Cobalt-Tinted Drafting Hairlines & Tactile Overlays */
+      --color-neutral: light-dark(rgba(0, 0, 242, 0.055), rgba(255, 255, 255, 0.07));
+      --color-overlay: light-dark(rgba(10, 11, 41, 0.46), rgba(5, 6, 16, 0.76));
+      --color-overlay-hover: light-dark(rgba(0, 0, 242, 0.05), rgba(132, 158, 255, 0.09));
+      --color-overlay-pressed: light-dark(rgba(0, 0, 242, 0.10), rgba(132, 158, 255, 0.16));
+      --color-border: light-dark(rgba(0, 0, 242, 0.14), rgba(132, 158, 255, 0.16));
+      --color-border-emphasized: light-dark(rgba(0, 0, 242, 0.30), rgba(132, 158, 255, 0.34));
+      --color-shadow: light-dark(rgba(10, 11, 41, 0.09), rgba(0, 0, 0, 0.52));
+      --color-tint-hover: light-dark(#0000f2, #f2f3f8);
+
+      /* Swiss Editorial Semantic Signals */
+      --color-success: light-dark(#0a7a4b, #4dd096);
+      --color-success-muted: light-dark(#dff4e9, #143326);
+      --color-text-success: light-dark(#08633d, #6be0ab);
+      --color-on-success: light-dark(#f2f2f2, #0a0b29);
+
+      --color-warning: light-dark(#a16207, #eab34b);
+      --color-warning-muted: light-dark(#fdf1d6, #332712);
+      --color-text-warning: light-dark(#854d0e, #f2c66d);
+
+      --color-error: light-dark(#c92a2a, #f26d6d);
+      --color-error-muted: light-dark(#fce4e4, #3b191d);
+      --color-text-error: light-dark(#b02222, #ff8787);
+      --color-on-error: light-dark(#f2f2f2, #0a0b29);
+
+      --color-info: light-dark(#0000f2, #849eff);
+      --color-info-muted: light-dark(#e2e6ff, #1e2554);
+      --color-text-info: light-dark(#0000c2, #9db4ff);
+
+      /* Sharp Swiss Architectural Radii */
+      --radius-sm: 2px;
+      --radius-md: 2px;
+      --radius-lg: 3px;
+      --radius-xl: 5px;
+
+      /* Material 1: Viewport Cobalt Perimeter & Corner Fold */
+      --hermes-frame-bar: light-dark(#0000f2, #293eff);
+      --hermes-fold-back: light-dark(#0b0d3a, #e9ecf5);
+      --hermes-fold-face: light-dark(#d8ddf5, #293eff);
+
+      /* Material 2: Blueprint Dot Matrix & Hatch Textures */
+      --hermes-dot-color: light-dark(rgba(0, 0, 242, 0.13), rgba(132, 158, 255, 0.14));
+      --hermes-hatch-color: light-dark(rgba(0, 0, 242, 0.055), rgba(132, 158, 255, 0.06));
+      --hermes-tick-color: light-dark(rgba(0, 0, 242, 0.45), rgba(132, 158, 255, 0.52));
+
+      /* Material 3: Electric Cobalt Print Plate (Hero / Stage / KPI Plate) */
+      --hermes-plate-bg: light-dark(#0000f2, #141957);
+      --hermes-plate-bg-deep: light-dark(#0000c2, #0d103c);
+      --hermes-plate-border: light-dark(#0000c2, rgba(132, 158, 255, 0.34));
+      --hermes-plate-ink: #f2f3f8;
+      --hermes-plate-ink-muted: light-dark(rgba(242, 243, 248, 0.78), rgba(214, 222, 255, 0.76));
+      --hermes-plate-line: light-dark(rgba(242, 243, 248, 0.22), rgba(132, 158, 255, 0.24));
+      --hermes-plate-btn-bg: #f2f3f8;
+      --hermes-plate-btn-ink: #0000f2;
+      --hermes-plate-btn-ghost: rgba(242, 243, 248, 0.16);
+      --hermes-plate-btn-ghost-hover: rgba(242, 243, 248, 0.26);
+
+      /* Material 4: Deep Cobalt Hardware Enclosure & Terminal */
+      --hermes-hardware-bg: light-dark(#0b0d38, #08091c);
+      --hermes-hardware-tab: rgba(255, 255, 255, 0.08);
+      --hermes-hardware-tab-hover: rgba(255, 255, 255, 0.14);
+      --hermes-hardware-active: light-dark(#0000f2, #364eff);
+      --hermes-signal: #edff45;
+
+      /* Material 5: Crisp Drafting Sheet & Console Helpers */
+      --hermes-surface-elevated: light-dark(#ffffff, #1b1e3b);
+      --hermes-console: light-dark(#0a0c34, #08091b);
+      --hermes-console-text: #f2f3f8;
+      --hermes-console-secondary: #9da5d8;
+      --hermes-console-muted: #6e76ab;
+      --hermes-console-border: rgba(255, 255, 255, 0.13);
+      --hermes-console-hover: rgba(255, 255, 255, 0.08);
+      --hermes-image-outline: light-dark(rgba(0, 0, 242, 0.18), rgba(132, 158, 255, 0.2));
+
+      /* FGO Command Card Semantic Accents */
+      --fgo-buster: light-dark(#c92a2a, #ff7a7a);
+      --fgo-buster-bg: light-dark(rgba(201, 42, 42, 0.09), rgba(255, 122, 122, 0.16));
+      --fgo-arts: light-dark(#0000f2, #849eff);
+      --fgo-arts-bg: light-dark(rgba(0, 0, 242, 0.09), rgba(132, 158, 255, 0.18));
+      --fgo-quick: light-dark(#0a7a4b, #4dd096);
+      --fgo-quick-bg: light-dark(rgba(10, 122, 75, 0.09), rgba(77, 208, 150, 0.16));
+      --fgo-gold: light-dark(#9a6700, #eab34b);
+      --fgo-gold-bg: light-dark(rgba(154, 103, 0, 0.10), rgba(234, 179, 75, 0.16));
+    }
+  }
+}

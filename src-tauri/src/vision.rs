@@ -2,9 +2,11 @@ use image::{DynamicImage, Rgba, RgbaImage};
 use rand::Rng;
 
 use crate::models::{
-    AppleType, CardColor, CardPriorityMode, CardStrategy, DetectedCardInfo, GameScreenKind,
-    ScreenRotation, ServerRegion, SupportClassTab, ViewportInfo,
+    AppleType, CalibrationOverlay, CalibrationPoint, CalibrationRect, CardColor, CardPriorityMode,
+    CardStrategy, DetectedCardInfo, GameScreenKind, ScreenRotation, ServerRegion, SupportClassTab,
+    ViewportInfo,
 };
+use crate::ocr::{classify_screen_from_ocr, OcrEngine};
 
 pub const REF_WIDTH: f32 = 1920.0;
 pub const REF_HEIGHT: f32 = 1080.0;
@@ -583,8 +585,61 @@ pub fn analyze_np_bars(img: &RgbaImage, viewport: &ViewportInfo) -> [u8; 3] {
     result
 }
 
-/// Analyze the 5 command cards (Buster/Arts/Quick + Weak/Resist indicator).
+/// Frontline Servant reference portrait for 3-way Command Card owner attribution.
+pub struct FrontlineFaceRef {
+    pub slot: u8,
+    pub servant_id: String,
+    pub face_img: RgbaImage,
+}
+
+/// Resize an image into a small normalized 36x36 tile and compute cosine-style RGB correlation.
+fn portrait_similarity(a: &RgbaImage, b: &RgbaImage) -> f32 {
+    let ta = image::imageops::resize(a, 36, 36, image::imageops::FilterType::Triangle);
+    let tb = image::imageops::resize(b, 36, 36, image::imageops::FilterType::Triangle);
+    let n = (36 * 36 * 3) as f32;
+    let mut sum_a = 0.0f32;
+    let mut sum_b = 0.0f32;
+    let mut vals_a = Vec::with_capacity(36 * 36 * 3);
+    let mut vals_b = Vec::with_capacity(36 * 36 * 3);
+
+    for (pa, pb) in ta.pixels().zip(tb.pixels()) {
+        for ch in 0..3 {
+            let va = pa[ch] as f32;
+            let vb = pb[ch] as f32;
+            sum_a += va;
+            sum_b += vb;
+            vals_a.push(va);
+            vals_b.push(vb);
+        }
+    }
+    let mean_a = sum_a / n;
+    let mean_b = sum_b / n;
+    let mut cross = 0.0f32;
+    let mut na = 0.0f32;
+    let mut nb = 0.0f32;
+    for (va, vb) in vals_a.into_iter().zip(vals_b.into_iter()) {
+        let da = va - mean_a;
+        let db = vb - mean_b;
+        cross += da * db;
+        na += da * da;
+        nb += db * db;
+    }
+    if na < 1e-3 || nb < 1e-3 {
+        return -1.0;
+    }
+    cross / (na.sqrt() * nb.sqrt())
+}
+
+/// Analyze the 5 command cards (Color: Buster/Arts/Quick + Owner Character via 3-way frontline face match).
 pub fn analyze_command_cards(img: &RgbaImage, viewport: &ViewportInfo) -> Vec<DetectedCardInfo> {
+    analyze_command_cards_with_owners(img, viewport, &[])
+}
+
+pub fn analyze_command_cards_with_owners(
+    img: &RgbaImage,
+    viewport: &ViewportInfo,
+    frontline_faces: &[FrontlineFaceRef],
+) -> Vec<DetectedCardInfo> {
     let centers = [195u32, 580, 965, 1350, 1730];
     let mut cards = Vec::with_capacity(5);
 
@@ -619,36 +674,36 @@ pub fn analyze_command_cards(img: &RgbaImage, viewport: &ViewportInfo) -> Vec<De
             CardColor::Quick
         };
 
-        // Upper-right of card shows bright red "克制 / WEAK" or blue "抵抗 / RESIST"
-        let badge_roi = crop_ref_roi(img, viewport, cx + 25, 575, 85, 48);
-        let mut weak_px = 0u32;
-        let mut resist_px = 0u32;
-        for p in badge_roi.pixels() {
-            let (hue, sat, val) = rgb_to_hsv(p[0], p[1], p[2]);
-            if sat > 0.52 && val > 0.55 {
-                if !(22.0..340.0).contains(&hue) {
-                    weak_px += 1;
-                } else if (195.0..=245.0).contains(&hue) {
-                    resist_px += 1;
+        // 3-way Owner Character match on the card's Servant bust/face zone
+        let mut owner_slot = None;
+        let mut owner_servant_id = None;
+        if !frontline_faces.is_empty() && color != CardColor::Unknown {
+            let face_roi = crop_ref_roi(img, viewport, cx.saturating_sub(76), 620, 152, 132);
+            let mut best_score = 0.22f32;
+            for fref in frontline_faces {
+                let score = portrait_similarity(&face_roi, &fref.face_img);
+                if score > best_score {
+                    best_score = score;
+                    owner_slot = Some(fref.slot);
+                    owner_servant_id = Some(fref.servant_id.clone());
                 }
             }
         }
-        let badge_area = (badge_roi.width() * badge_roi.height()).max(1);
-        let is_weak = (weak_px as f32 / badge_area as f32) > 0.16;
-        let is_resist = !is_weak && (resist_px as f32 / badge_area as f32) > 0.16;
 
         cards.push(DetectedCardInfo {
             index: (i + 1) as u8,
             color,
-            is_weak,
-            is_resist,
+            owner_slot,
+            owner_servant_id,
+            is_weak: false,
+            is_resist: false,
         });
     }
 
     cards
 }
 
-/// Choose optimal normal command cards (`1..=5`) to fill remaining slots after NPs.
+/// Choose optimal normal command cards (`1..=5`) based on **Owner Character + Color**.
 pub fn pick_command_cards(
     detected: &[DetectedCardInfo],
     strategy: &CardStrategy,
@@ -660,7 +715,11 @@ pub fn pick_command_cards(
 
     // Check if a 3-of-a-kind color chain exists when SameColorChain is selected
     let dominant_chain_color = if strategy.priority == CardPriorityMode::SameColorChain {
-        let mut counts = [(CardColor::Buster, 0), (CardColor::Arts, 0), (CardColor::Quick, 0)];
+        let mut counts = [
+            (CardColor::Buster, 0),
+            (CardColor::Arts, 0),
+            (CardColor::Quick, 0),
+        ];
         for c in detected {
             for entry in &mut counts {
                 if c.color == entry.0 {
@@ -677,48 +736,73 @@ pub fn pick_command_cards(
         None
     };
 
+    // Check if a single frontline character has enough cards to form a Brave Chain
+    let brave_chain_owner = if strategy.prefer_same_owner_brave_chain && needed_count >= 2 {
+        let slots = if strategy.preferred_slots.is_empty() {
+            vec![1u8, 2, 3]
+        } else {
+            strategy.preferred_slots.clone()
+        };
+        slots.into_iter().find(|&slot| {
+            detected
+                .iter()
+                .filter(|c| c.owner_slot == Some(slot))
+                .count()
+                >= needed_count
+        })
+    } else {
+        None
+    };
+
+    let owner_weight = match strategy.priority {
+        CardPriorityMode::OwnerFirst => 280,
+        _ => 110,
+    };
+
     let mut scored: Vec<(i32, u8)> = detected
         .iter()
         .map(|card| {
             let mut score = 0i32;
-            if strategy.prefer_weak || strategy.priority == CardPriorityMode::WeakFirst {
-                if card.is_weak {
-                    score += if strategy.priority == CardPriorityMode::WeakFirst {
-                        500
-                    } else {
-                        180
-                    };
+
+            // 1) Owner Character slot preference (1st preferred > 2nd > 3rd)
+            if let Some(slot) = card.owner_slot {
+                if let Some(pos) = strategy.preferred_slots.iter().position(|&s| s == slot) {
+                    let rank_bonus = (3i32.saturating_sub(pos as i32)).max(1);
+                    score += rank_bonus * owner_weight;
                 }
-                if card.is_resist {
-                    score -= 220;
+                if brave_chain_owner == Some(slot) {
+                    score += 180;
                 }
             }
 
+            // 2) Same-color chain bonus
             if let Some(chain_col) = dominant_chain_color {
                 if card.color == chain_col {
-                    score += 400;
+                    score += 360;
                 }
             }
 
+            // 3) Card Color priority
             score += match strategy.priority {
-                CardPriorityMode::BusterFirst | CardPriorityMode::SameColorChain | CardPriorityMode::WeakFirst => {
-                    match card.color {
-                        CardColor::Buster => 120,
-                        CardColor::Arts => 80,
-                        CardColor::Quick => 50,
-                        CardColor::Unknown => 10,
-                    }
-                }
+                CardPriorityMode::BusterFirst
+                | CardPriorityMode::SameColorChain
+                | CardPriorityMode::OwnerFirst
+                | CardPriorityMode::WeakFirst => match card.color {
+                    CardColor::Buster => 140,
+                    CardColor::Arts => 90,
+                    CardColor::Quick => 55,
+                    CardColor::Unknown => 10,
+                },
                 CardPriorityMode::ArtsFirst => match card.color {
-                    CardColor::Arts => 120,
-                    CardColor::Buster => 80,
-                    CardColor::Quick => 50,
+                    CardColor::Arts => 140,
+                    CardColor::Buster => 90,
+                    CardColor::Quick => 55,
                     CardColor::Unknown => 10,
                 },
                 CardPriorityMode::QuickFirst => match card.color {
-                    CardColor::Quick => 120,
-                    CardColor::Arts => 80,
-                    CardColor::Buster => 60,
+                    CardColor::Quick => 140,
+                    CardColor::Arts => 90,
+                    CardColor::Buster => 65,
                     CardColor::Unknown => 10,
                 },
             };
@@ -731,38 +815,15 @@ pub fn pick_command_cards(
     scored.into_iter().take(needed_count).map(|(_, idx)| idx).collect()
 }
 
-/// Fast multi-anchor screen classifier for FGO states + synthetic mock markers.
-pub fn classify_screen(img: &RgbaImage, viewport: &ViewportInfo) -> (GameScreenKind, u8) {
-    // Check encoded synthetic tag pixel (top-left pixel inside active viewport if alpha==254)
-    let tag_px = img.get_pixel(
-        viewport.offset_x.min(img.width().saturating_sub(1)),
-        viewport.offset_y.min(img.height().saturating_sub(1)),
-    );
-    if tag_px[3] == 254 {
-        let wave = tag_px[1].clamp(1, 3);
-        let screen = match tag_px[0] {
-            1 => GameScreenKind::MainMenu,
-            2 => GameScreenKind::SupportSelect,
-            3 => GameScreenKind::PartyConfirm,
-            4 => GameScreenKind::ApRefillPopup,
-            5 => GameScreenKind::BattleReady,
-            6 => GameScreenKind::BattleCardSelect,
-            7 => GameScreenKind::BattleAnimating,
-            8 => GameScreenKind::BattleResultBond,
-            9 => GameScreenKind::BattleResultDrops,
-            10 => GameScreenKind::RepeatQuestPopup,
-            11 => GameScreenKind::NetworkRetryPopup,
-            12 => GameScreenKind::LotteryScreen,
-            13 => GameScreenKind::PresentBoxFullPopup,
-            14 => GameScreenKind::FpGachaScreen,
-            15 => GameScreenKind::CeEnhanceScreen,
-            _ => GameScreenKind::Unknown,
-        };
-        return (screen, wave);
-    }
-
-    // Real FGO frame heuristics on normalized 1920x1080 anchors:
-    // 1) Attack blue-cyan circle at bottom-right (1705, 905)
+/// Dual-channel screen classifier:
+/// - Channel 1 (Fast ~3ms): deterministic HSV anchors for BattleReady (Attack circle) & BattleCardSelect (5 cards).
+/// - Channel 2 (Accurate ~30ms): native macOS Apple Vision OCR for menus, results, and safety-critical popups (AP Refill / Repeat / Retry).
+pub fn classify_screen_with_ocr(
+    img: &RgbaImage,
+    viewport: &ViewportInfo,
+    ocr: Option<&dyn OcrEngine>,
+) -> (GameScreenKind, u8) {
+    // Channel 1A: Attack blue-cyan circle at bottom-right (1705, 905)
     let atk_roi = crop_ref_roi(img, viewport, 1650, 855, 110, 95);
     let mut cyan_blue_atk = 0u32;
     for p in atk_roi.pixels() {
@@ -777,7 +838,7 @@ pub fn classify_screen(img: &RgbaImage, viewport: &ViewportInfo) -> (GameScreenK
         return (GameScreenKind::BattleReady, wave);
     }
 
-    // 2) Command card selection screen: 5 colorful cards + red "返回/Back" button at (1770, 965)
+    // Channel 1B: Command card selection screen (at least 4 Buster/Arts/Quick cards recognized)
     let cards = analyze_command_cards(img, viewport);
     let recognized_cards = cards.iter().filter(|c| c.color != CardColor::Unknown).count();
     if recognized_cards >= 4 {
@@ -785,7 +846,27 @@ pub fn classify_screen(img: &RgbaImage, viewport: &ViewportInfo) -> (GameScreenK
         return (GameScreenKind::BattleCardSelect, wave);
     }
 
-    // 3) Support selection screen: top blue header bar + class icon row around y=192
+    // Channel 2: Native OCR on active 16:9 viewport for non-battle screens & modals
+    if let Some(engine) = ocr.filter(|e| e.is_available()) {
+        let active_crop = crop_ref_roi(img, viewport, 0, 0, 1920, 1080);
+        if let Ok(boxes) = engine.recognize(&active_crop) {
+            if let Some(kind) = classify_screen_from_ocr(&boxes) {
+                let wave = if matches!(
+                    kind,
+                    GameScreenKind::BattleResultBond | GameScreenKind::BattleResultDrops
+                ) {
+                    3
+                } else {
+                    1
+                };
+                return (kind, wave);
+            }
+            // When OCR ran cleanly and found no popup text, never fall back to white-box modal guesses
+            return (GameScreenKind::Unknown, 1);
+        }
+    }
+
+    // Heuristic fallback (used only when OCR is unavailable)
     let sup_bar = crop_ref_roi(img, viewport, 100, 160, 760, 64);
     let mut gold_blue_icons = 0u32;
     for p in sup_bar.pixels() {
@@ -805,18 +886,6 @@ pub fn classify_screen(img: &RgbaImage, viewport: &ViewportInfo) -> (GameScreenK
         return (GameScreenKind::SupportSelect, 1);
     }
 
-    // 4) Center white modal dialog check (AP Refill / Repeat Quest / Network Retry)
-    let dialog_roi = crop_ref_roi(img, viewport, 520, 260, 880, 560);
-    let white_modal_ratio = dialog_roi
-        .pixels()
-        .filter(|p| p[0] > 215 && p[1] > 215 && p[2] > 215)
-        .count() as f32
-        / (dialog_roi.width() * dialog_roi.height()).max(1) as f32;
-    if white_modal_ratio > 0.42 {
-        return (GameScreenKind::RepeatQuestPopup, 1);
-    }
-
-    // 5) Battle result screen: dark blue/gold bond or drop grid with bottom-right yellow/white Next button
     let next_roi = crop_ref_roi(img, viewport, 1550, 945, 240, 85);
     let next_bright = next_roi
         .pixels()
@@ -828,6 +897,11 @@ pub fn classify_screen(img: &RgbaImage, viewport: &ViewportInfo) -> (GameScreenK
     }
 
     (GameScreenKind::Unknown, 1)
+}
+
+/// Fast multi-anchor screen classifier wrapper without OCR.
+pub fn classify_screen(img: &RgbaImage, viewport: &ViewportInfo) -> (GameScreenKind, u8) {
+    classify_screen_with_ocr(img, viewport, None)
 }
 
 fn estimate_wave_number(img: &RgbaImage, viewport: &ViewportInfo) -> u8 {
@@ -880,6 +954,138 @@ pub fn detect_ce_drop_on_result(img: &RgbaImage, viewport: &ViewportInfo) -> boo
     ratio > 0.015
 }
 
+/// Build visual calibration overlay geometry (in 1920x1080 reference space) for verifying real FGO screenshots.
+pub fn build_calibration_overlay(screen: GameScreenKind) -> CalibrationOverlay {
+    let mut points = Vec::new();
+    let mut rects = Vec::new();
+
+    let mut pt = |label: &str, (x, y): (i32, i32), group: &str| {
+        points.push(CalibrationPoint {
+            label: label.to_string(),
+            x,
+            y,
+            group: group.to_string(),
+        });
+    };
+    let mut rect = |label: &str, x: u32, y: u32, w: u32, h: u32, group: &str| {
+        rects.push(CalibrationRect {
+            label: label.to_string(),
+            x,
+            y,
+            w,
+            h,
+            group: group.to_string(),
+        });
+    };
+
+    match screen {
+        GameScreenKind::BattleReady => {
+            pt("Attack", FgoCoords::battle_attack_btn(), "primary");
+            pt("Speed", FgoCoords::battle_speed_btn(), "secondary");
+            pt("Master", FgoCoords::master_menu_btn(), "secondary");
+            for sk in 1..=3 {
+                pt(&format!("M{}", sk), FgoCoords::master_skill(sk), "secondary");
+            }
+            for e in 1..=3 {
+                pt(&format!("Enemy {}", e), FgoCoords::enemy_target(e), "secondary");
+            }
+            for slot in 1..=3 {
+                for sk in 1..=3 {
+                    pt(
+                        &format!("S{}-{}", slot, sk),
+                        FgoCoords::servant_skill(slot, sk),
+                        "skill",
+                    );
+                }
+            }
+            rect("Attack Anchor", 1650, 855, 110, 95, "anchor");
+            rect("Wave", 1292, 22, 26, 32, "anchor");
+            for (idx, start_x) in [245u32, 720, 1195].into_iter().enumerate() {
+                rect(&format!("NP Bar {}", idx + 1), start_x, 996, 165, 8, "np");
+            }
+        }
+        GameScreenKind::BattleCardSelect => {
+            for slot in 1..=3 {
+                pt(&format!("NP {}", slot), FgoCoords::np_card(slot), "primary");
+            }
+            let centers = [195u32, 580, 965, 1350, 1730];
+            for (i, &cx) in centers.iter().enumerate() {
+                let idx = (i + 1) as u8;
+                pt(&format!("Card {}", idx), FgoCoords::command_card(idx), "skill");
+                rect(
+                    &format!("Face {}", idx),
+                    cx.saturating_sub(76),
+                    620,
+                    152,
+                    132,
+                    "anchor",
+                );
+                rect(
+                    &format!("Color {}", idx),
+                    cx.saturating_sub(80),
+                    790,
+                    160,
+                    105,
+                    "np",
+                );
+            }
+        }
+        GameScreenKind::SupportSelect => {
+            for tab in [
+                SupportClassTab::All,
+                SupportClassTab::Saber,
+                SupportClassTab::Archer,
+                SupportClassTab::Lancer,
+                SupportClassTab::Rider,
+                SupportClassTab::Caster,
+                SupportClassTab::Assassin,
+                SupportClassTab::Berserker,
+                SupportClassTab::Extra,
+                SupportClassTab::Mix,
+            ] {
+                pt(&format!("{:?}", tab), FgoCoords::support_class_tab(tab, false), "secondary");
+            }
+            pt("Refresh", FgoCoords::support_refresh_btn(), "primary");
+            for row in 0..3usize {
+                let ry = 295 + (row as u32) * 260;
+                pt(&format!("Row {}", row + 1), FgoCoords::support_slot_center(row), "primary");
+                rect(&format!("Svt {}", row + 1), 125, ry + 8, 210, 165, "anchor");
+                rect(&format!("CE {}", row + 1), 125, ry + 145, 200, 78, "np");
+                rect(&format!("MLB {}", row + 1), 262, ry + 180, 36, 34, "skill");
+            }
+        }
+        GameScreenKind::ApRefillPopup => {
+            pt("SaintQuartz", FgoCoords::apple_option(AppleType::SaintQuartz, ServerRegion::CN), "danger");
+            pt("Gold Apple", FgoCoords::apple_option(AppleType::Gold, ServerRegion::CN), "primary");
+            pt("Silver Apple", FgoCoords::apple_option(AppleType::Silver, ServerRegion::CN), "primary");
+            pt("Bronze Apple", FgoCoords::apple_option(AppleType::Bronze, ServerRegion::CN), "secondary");
+            pt("Blue Sapling", FgoCoords::apple_option(AppleType::BlueSapling, ServerRegion::CN), "secondary");
+            pt("Confirm", FgoCoords::apple_confirm_btn(), "skill");
+        }
+        GameScreenKind::PartyConfirm => {
+            pt("Start Quest", FgoCoords::party_start_quest_btn(), "primary");
+        }
+        GameScreenKind::RepeatQuestPopup => {
+            pt("Repeat Confirm", FgoCoords::repeat_quest_confirm(), "primary");
+        }
+        GameScreenKind::NetworkRetryPopup => {
+            pt("Retry", FgoCoords::network_retry_btn(), "primary");
+        }
+        _ => {
+            pt("Result Next", FgoCoords::result_tap_next(), "primary");
+            pt("Repeat Confirm", FgoCoords::repeat_quest_confirm(), "secondary");
+            pt("Start Quest", FgoCoords::party_start_quest_btn(), "secondary");
+            pt("Attack", FgoCoords::battle_attack_btn(), "skill");
+        }
+    }
+
+    CalibrationOverlay {
+        screen,
+        points,
+        rects,
+    }
+}
+
 #[allow(dead_code)]
 pub fn fill_rect(img: &mut RgbaImage, x0: u32, y0: u32, w: u32, h: u32, color: [u8; 4]) {
     let max_x = (x0 + w).min(img.width());
@@ -914,25 +1120,62 @@ mod tests {
     }
 
     #[test]
-    fn test_command_card_color_and_priority_selection() {
+    fn test_command_card_color_and_owner_character_selection() {
         let cards = vec![
-            DetectedCardInfo { index: 1, color: CardColor::Quick, is_weak: false, is_resist: false },
-            DetectedCardInfo { index: 2, color: CardColor::Arts, is_weak: true, is_resist: false },
-            DetectedCardInfo { index: 3, color: CardColor::Buster, is_weak: false, is_resist: false },
-            DetectedCardInfo { index: 4, color: CardColor::Buster, is_weak: true, is_resist: false },
-            DetectedCardInfo { index: 5, color: CardColor::Arts, is_weak: false, is_resist: true },
+            DetectedCardInfo {
+                index: 1,
+                color: CardColor::Quick,
+                owner_slot: Some(3),
+                owner_servant_id: Some("svt_284".into()),
+                is_weak: false,
+                is_resist: false,
+            },
+            DetectedCardInfo {
+                index: 2,
+                color: CardColor::Arts,
+                owner_slot: Some(1),
+                owner_servant_id: Some("svt_355".into()),
+                is_weak: false,
+                is_resist: false,
+            },
+            DetectedCardInfo {
+                index: 3,
+                color: CardColor::Buster,
+                owner_slot: Some(2),
+                owner_servant_id: Some("svt_284".into()),
+                is_weak: true,
+                is_resist: false,
+            },
+            DetectedCardInfo {
+                index: 4,
+                color: CardColor::Buster,
+                owner_slot: Some(1),
+                owner_servant_id: Some("svt_355".into()),
+                is_weak: false,
+                is_resist: false,
+            },
+            DetectedCardInfo {
+                index: 5,
+                color: CardColor::Arts,
+                owner_slot: Some(2),
+                owner_servant_id: Some("svt_284".into()),
+                is_weak: false,
+                is_resist: true,
+            },
         ];
 
-        let buster_strat = CardStrategy {
+        // Prefer Slot 1 (DPS) + BusterFirst (Weak flag is ignored)
+        let strat = CardStrategy {
             priority: CardPriorityMode::BusterFirst,
-            prefer_weak: true,
+            preferred_slots: vec![1, 2, 3],
+            prefer_same_owner_brave_chain: true,
+            prefer_weak: false,
             allow_cleanup_turns: true,
             max_cleanup_turns: 3,
         };
-        let picked = pick_command_cards(&cards, &buster_strat, 2);
-        // Card 4 (Buster + Weak) and Card 2 (Arts + Weak) beat plain cards
-        assert_eq!(picked[0], 4);
-        assert_eq!(picked[1], 2);
+        let picked = pick_command_cards(&cards, &strat, 2);
+        // Card 4 (Slot 1 Buster) and Card 2 (Slot 1 Arts + Brave Chain) beat Slot 2 Weak Buster
+        assert_eq!(picked, vec![4, 2]);
     }
 
     #[test]

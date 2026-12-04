@@ -18,31 +18,30 @@ It drives Android emulators through in-memory ADB screen capture and touch injec
 
 ### 1. Battle Script Planner
 - **Party & Slot Binding**: Maps directly to in-game slots 1 to 6 and the support slot, with fuzzy search across Chinese names, Japanese names, and common community nicknames.
-- **3-Wave Action Timeline (Wave 1 / 2 / 3)**: Sequence Servant skills, single-target buffs, branching skills, Mystic Code skills, Order Change swaps (with live frontline tracking), and Command Spells (100% NP charge or full heal).
+- **Dynamic Turn Timeline (Turn 1..N)**: Add or remove turns freely without locking scripts to 3 waves. Sequence Servant skills, single-target buffs, branching skills, Mystic Code skills, Order Change swaps (with live frontline tracking), and Command Spells. Configure overflow turns to auto-cleanup or pause for takeover.
 - **Sacrifice & Guts Tracking**: Automatically handles Arash and Chen Gong frontline exits, including Guts checks, so replacement Servants inherit the right skill slots.
-- **NP Chains & Card Selection**: Reads NP gauges, configures NP firing order, and picks follow-up command cards using HSV recognition for Buster, Arts, Quick, and class advantage markers.
-- **AP & Loop Policies**: Stop after a target run count or event CE drop count, refill AP with Gold, Silver, Bronze, Blue Apples, or Saint Quartz, drain remaining natural AP, and continue quests automatically.
-- **Built-in Presets & JSON I/O**: Ships with 3 ready-to-use 3-turn presets plus JSON import, export, and duplication.
+- **NP Chains & Color + Character Card Picking**: Reads NP gauges, configures NP firing order, and picks follow-up command cards by Color (Buster, Arts, Quick) plus frontline Servant slot priority and optional Brave Chain preference.
+- **AP Refill & Saint Quartz Safety Lock**: Stop after a target run count or event CE drop count, refill AP with Gold, Silver, Bronze, or Blue Apples, and drain remaining natural AP. Saint Quartz refills stay locked by default and require explicit confirmation in Settings.
+- **Built-in Presets & JSON I/O**: Ships with 3 ready-to-use 3-turn presets plus JSON import (with automatic migration for legacy `waves` files), export, and duplication.
 
-### 2. Support Filter
+### 2. Decoupled Support Matcher
 - Covers all 10 class tabs (`ALL`, the seven standard classes, `Extra`, and `Mix`), including right-shifted recommended support buttons in main story quests.
-- Four matching modes: instant first pick, Servant only, Craft Essence only, or Servant + Craft Essence combined.
+- Maintains separate ordered candidate queues for Servants and Craft Essences and matches their combinations during runs. Each candidate can use its synced official face icon or a custom cropped PNG template override.
 - Supports MLB green star detection, `10/10/10` active skill verification, Append skills 1 to 5 checks, friend-only filtering, and refresh cooldown retries.
 
-### 3. Emulator Connection & Vision Workbench
-- Auto-detects the bundled `adb` inside MuMu Player Pro, Homebrew `android-platform-tools`, and Android SDK paths, with quick-connect presets like `127.0.0.1:16384`.
-- Streams frames via `adb exec-out screencap -p` directly in memory with no emulator disk writes.
-- Includes live frame preview, 90-degree rotation correction, ultrawide/notch black-bar cropping, and 16:9 coordinate normalization.
+### 3. Emulator Connection & Dual-Channel Vision Workbench
+- Auto-detects MuMu Player Pro (`16384+`), BlueStacks (`5555+` and `hd-adb`), Homebrew `android-platform-tools`, and Android SDK paths, with automatic TCP port probing.
+- Streams frames via raw RGBA `adb exec-out screencap` (falling back to PNG automatically) with zero emulator disk writes, paired with a dual-channel classifier: fast HSV anchors inside combat, and native macOS Apple Vision OCR for CN/JP menus and popups.
+- Includes live frame preview, 90-degree rotation correction, ultrawide/notch black-bar cropping, 16:9 coordinate normalization, a visual coordinate & ROI calibration overlay, and local screenshot upload for offline verification.
 - Interactive ROI cropper lets you drag directly on a live capture to save Servant portrait or Craft Essence templates.
-- Built-in sandbox device (`mock://fgo-sim`) lets you test battle scripts, vision checks, lottery spins, and CE bombs without launching an emulator.
 
 ### 4. Lottery & FP / CE Bomb Pipelines
-- **Lottery Automation**: Fast 10x/100x spins, automatic box reset when empty, and automatic stop when the present box fills up.
+- **Lottery Automation**: Fast 10x/100x spins, automatic box reset when empty, and automatic stop when the present box fills up (real-device calibration slated for M2).
 - **FP Gacha & CE Bomb**: Continuous Friend Point 10-pulls plus press-and-drag multi-row CE Bomb feeding.
 
-### 5. Drop Rates & Servant Codex
+### 5. CN / JP Full Catalog Sync & Drop Rates
+- One-click sync with Atlas Academy CN and JP exports for full Servants (including real skill targeting metadata and official faces) and Craft Essences, with optional HTTP / SOCKS5 proxy support.
 - Quick lookup for optimal Free Quest drop rates and AP efficiency across common bronze, silver, and gold ascension materials.
-- One-click sync with the Atlas Academy CN API to pull the full Servant catalog locally.
 
 ### 6. Engine Settings & Zip Patch Bundles
 - Configure first-run speed-up, tap delays, disconnect recovery, crash restart, and randomized tap jitter.
@@ -79,14 +78,13 @@ Release bundles are written to `src-tauri/target/release/bundle/macos/PaperMoon.
      ```bash
      brew install --cask android-platform-tools
      ```
-2. **Connect a Device or Sandbox**
-   - Open **Emulator & Vision** in the sidebar, enable ADB debugging in your emulator, and connect (for example `127.0.0.1:16384`).
-   - To try the app without an emulator, select `mock://fgo-sim`.
-3. **Verify Capture & Crop Templates**
-   - Click **Test Capture** and rotate 90 degrees if the orientation is off.
-   - Drag over a Servant portrait or Craft Essence to save a template, then select it under **Support Filter**.
+2. **Connect an Emulator**
+   - Open **Emulator & Vision** in the sidebar, enable ADB debugging in MuMu Player Pro (`127.0.0.1:16384`) or BlueStacks (`127.0.0.1:5555`), and click **Refresh Devices** or connect directly.
+3. **Verify Capture, Overlay Calibration & Templates**
+   - Click **Test Capture** and rotate 90 degrees if needed. Toggle **Coordinate & ROI Overlay** or upload a local PNG screenshot to verify button crosshairs and OCR recognition.
+   - Sync the CN or JP catalog in **Archive & Drops**, then configure separate Servant and Craft Essence candidate queues in **Support Filter** (or crop custom PNG overrides).
 4. **Configure a Script & Run**
-   - Open **Battle Script Planner**, pick a built-in 3T preset or build your own Wave 1/2/3 sequence, and save.
+   - Open **Battle Script Planner**, pick a built-in 3T preset or build your own `Turn 1..N` sequence with Color + Character card priority, and save.
    - Turn off in-game battle voice subtitles so captions do not cover frontline NP bars.
    - Click **Start Farming** in the top bar and monitor live engine logs in the bottom terminal bar.
 
@@ -127,11 +125,14 @@ PaperMoon/
 ├── src-tauri/                  # Rust + Tauri v2 backend
 │   ├── tauri.conf.json         # Production bundle config
 │   ├── tauri.dev.conf.json     # Isolated dev bundle config (points at local Vite HMR)
+│   ├── swift/papermoon_ocr.swift # Native macOS Apple Vision OCR helper compiled at build time
 │   └── src/
-│       ├── lib.rs              # Tauri entry point and 28 registered IPC commands
-│       ├── adb.rs              # ADB discovery, memory screencap, touch input, and sandbox
-│       ├── vision.rs           # 16:9 normalization, HSV card/MLB/NP checks, template matching
-│       ├── engine.rs           # Farming, support, lottery, FP gacha, and CE bomb state machine
+│       ├── lib.rs              # Tauri entry point and registered IPC commands
+│       ├── adb.rs              # MuMu / BlueStacks ADB discovery, raw RGBA capture, touch input
+│       ├── catalog.rs          # Atlas Academy CN / JP Servant & CE sync and face cache
+│       ├── ocr.rs              # Pluggable OcrEngine trait and CN/JP screen classifier
+│       ├── vision.rs           # 16:9 normalization, dual-channel classifier, card picking, overlay
+│       ├── engine.rs           # GUI-decoupled Turn 1..N, support, and Saint Quartz lock engine
 │       ├── storage.rs          # Local persistence with isolated dev/release directories
 │       ├── data.rs             # Static Servant, Mystic Code, and drop rate data
 │       └── models.rs           # Backend domain structs

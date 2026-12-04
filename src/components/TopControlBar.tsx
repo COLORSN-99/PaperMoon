@@ -37,7 +37,6 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
   onJumpConnect,
 }) => {
   const isRunning = status.taskType !== "Idle";
-  const isMock = activeSerial === "mock://fgo-sim";
 
   const regionLabel =
     settings.serverRegion === "CN"
@@ -105,18 +104,12 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
             className="w-1.5 h-1.5 rounded-full shrink-0"
             style={{
               backgroundColor: activeSerial
-                ? isMock
-                  ? "var(--fgo-gold)"
-                  : "var(--color-success)"
+                ? "var(--color-success)"
                 : "var(--color-error)",
             }}
           />
           <span className="truncate max-w-[140px]">
-            {activeSerial
-              ? isMock
-                ? "内置沙盒"
-                : activeSerial
-              : "未连接设备"}
+            {activeSerial || "未连接设备"}
           </span>
         </button>
 

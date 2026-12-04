@@ -15,13 +15,14 @@ export interface AppSettings {
   antiDetectJitter: boolean;
   clearRemainingAp: boolean;
   subtitleWarningAck: boolean;
+  httpProxy: string;
+  allowSaintQuartzRefill: boolean;
 }
 
 export interface AdbDeviceInfo {
   serial: string;
   state: string;
   model: string;
-  isMock: boolean;
   resolution: string;
   foregroundApp: string;
 }
@@ -49,8 +50,10 @@ export type CardColor = "Buster" | "Arts" | "Quick" | "Unknown";
 export interface DetectedCardInfo {
   index: number;
   color: CardColor;
-  isWeak: boolean;
-  isResist: boolean;
+  ownerSlot?: number | null;
+  ownerServantId?: string | null;
+  isWeak?: boolean;
+  isResist?: boolean;
 }
 
 export type GameScreenKind =
@@ -137,22 +140,29 @@ export type CardPriorityMode =
   | "BusterFirst"
   | "ArtsFirst"
   | "QuickFirst"
-  | "WeakFirst"
-  | "SameColorChain";
+  | "OwnerFirst"
+  | "SameColorChain"
+  | "WeakFirst";
 
 export interface CardStrategy {
   priority: CardPriorityMode;
-  preferWeak: boolean;
-  allowCleanupTurns: boolean;
-  maxCleanupTurns: number;
+  preferredSlots: number[];
+  preferSameOwnerBraveChain: boolean;
+  preferWeak?: boolean;
+  allowCleanupTurns?: boolean;
+  maxCleanupTurns?: number;
 }
 
-export interface WavePlan {
-  waveNumber: number;
+export type OverflowTurnAction = "AutoCleanup" | "PauseForTakeover";
+
+export interface TurnPlan {
+  turnNumber: number;
   actions: WaveAction[];
   noblePhantasms: NpCommand[];
   cardStrategy: CardStrategy;
 }
+
+export type WavePlan = TurnPlan;
 
 export type SupportClassTab =
   | "All"
@@ -172,10 +182,20 @@ export type SupportRecognitionMode =
   | "CeOnly"
   | "ServantAndCe";
 
+export interface SupportTargetRef {
+  id: string;
+  name: string;
+  catalogId?: string | null;
+  templateId?: string | null;
+  faceUrl?: string | null;
+}
+
 export interface SupportConfig {
   classTab: SupportClassTab;
   specialShiftAdapt: boolean;
   recognitionMode: SupportRecognitionMode;
+  servantCandidates: SupportTargetRef[];
+  ceCandidates: SupportTargetRef[];
   servantTemplateId: string | null;
   servantNameHint: string | null;
   ceTemplateId: string | null;
@@ -212,7 +232,9 @@ export interface BattlePreset {
   party: (PartySlotConfig | null)[];
   mysticCodeId: string;
   mysticCodeName: string;
-  waves: [WavePlan, WavePlan, WavePlan];
+  turns: TurnPlan[];
+  overflowAction: OverflowTurnAction;
+  overflowStrategy: CardStrategy;
   support: SupportConfig;
   loopPolicy: LoopPolicy;
 }
@@ -257,6 +279,7 @@ export interface SkillBrief {
 
 export interface ServantRecord {
   id: string;
+  collectionNo?: number;
   nameCn: string;
   nameJp: string;
   aliases: string[];
@@ -264,7 +287,29 @@ export interface ServantRecord {
   rarity: number;
   npColor: CardColor;
   npType: string;
+  faceUrl?: string;
+  region?: ServerRegion;
   skills: [SkillBrief, SkillBrief, SkillBrief];
+}
+
+export interface CraftEssenceRecord {
+  id: string;
+  collectionNo: number;
+  nameCn: string;
+  nameJp: string;
+  rarity: number;
+  atkMax: number;
+  hpMax: number;
+  effectSummary: string;
+  faceUrl: string;
+  region: ServerRegion;
+}
+
+export interface CatalogSyncReport {
+  region: ServerRegion;
+  servantsTotal: number;
+  craftEssencesTotal: number;
+  syncedAt: string;
 }
 
 export interface MasterSkillBrief {
@@ -296,6 +341,7 @@ export interface MaterialDropRecord {
 
 export interface GameDataBundle {
   servants: ServantRecord[];
+  craftEssences: CraftEssenceRecord[];
   mysticCodes: MysticCodeRecord[];
   materialDrops: MaterialDropRecord[];
 }
@@ -308,6 +354,7 @@ export type ActiveTaskType =
   | "CeBomb";
 
 export interface EngineStatusSnapshot {
+  deviceSerial?: string | null;
   taskType: ActiveTaskType;
   paused: boolean;
   currentWave: number;
@@ -328,10 +375,46 @@ export interface EngineStatusSnapshot {
 
 export interface EngineLogEntry {
   id: number;
+  deviceSerial?: string | null;
   timestamp: string;
   level: string;
   module: string;
   message: string;
+}
+
+export interface TurnCheckpoint {
+  deviceSerial?: string | null;
+  presetId: string;
+  currentTurn: number;
+  detectedWave: number;
+  screen: GameScreenKind;
+  npBars: [number, number, number];
+  detectedCards: DetectedCardInfo[];
+  activeFrontline: [string | null, string | null, string | null];
+  reason: string;
+  timestamp: string;
+}
+
+export interface CalibrationPoint {
+  label: string;
+  x: number;
+  y: number;
+  group: string;
+}
+
+export interface CalibrationRect {
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  group: string;
+}
+
+export interface CalibrationOverlay {
+  screen: GameScreenKind;
+  points: CalibrationPoint[];
+  rects: CalibrationRect[];
 }
 
 export const SCREEN_LABELS: Record<GameScreenKind, string> = {

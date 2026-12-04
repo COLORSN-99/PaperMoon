@@ -41,6 +41,9 @@ describe("PaperMoon Frontend Bridge & Domain Constants", () => {
 
     const presets = await backend.listPresets();
     expect(presets.length).toBeGreaterThan(0);
-    expect(presets[0].waves).toHaveLength(3);
+    expect(presets[0].turns).toHaveLength(3);
+    expect(presets[0].turns[0].turnNumber).toBe(1);
+    expect(presets[0].turns[0].cardStrategy.preferredSlots).toEqual([1, 2, 3]);
+    expect(presets[0].overflowAction).toBe("AutoCleanup");
   });
 });

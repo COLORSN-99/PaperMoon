@@ -15,6 +15,7 @@ import {
   Pencil,
   Check,
   X,
+  Lock,
 } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
@@ -30,7 +31,9 @@ import type {
   CardPriorityMode,
   CommandSpellKind,
   MysticCodeRecord,
+  OverflowTurnAction,
   ServantRecord,
+  TurnPlan,
   WaveAction,
 } from "../types";
 import { APPLE_LABELS } from "../types";
@@ -40,6 +43,7 @@ interface BattlePlannerPanelProps {
   currentPreset: BattlePreset;
   servants: ServantRecord[];
   mysticCodes: MysticCodeRecord[];
+  allowSaintQuartzRefill: boolean;
   onChangePreset: (next: BattlePreset) => void;
   onSelectPresetId: (id: string) => void;
   onSavePreset: (preset: BattlePreset) => Promise<void>;
@@ -57,12 +61,13 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
   currentPreset,
   servants,
   mysticCodes,
+  allowSaintQuartzRefill,
   onChangePreset,
   onSelectPresetId,
   onSavePreset,
   onDeletePreset,
 }) => {
-  const [activeWaveIdx, setActiveWaveIdx] = useState<0 | 1 | 2>(0);
+  const [activeTurnIdx, setActiveTurnIdx] = useState<number>(0);
   const [editingName, setEditingName] = useState(false);
   const [saveToast, setSaveToast] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -88,7 +93,17 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
-  const activeWave = currentPreset.waves[activeWaveIdx];
+  const safeTurnIdx = Math.min(activeTurnIdx, Math.max(0, currentPreset.turns.length - 1));
+  const activeTurn: TurnPlan = currentPreset.turns[safeTurnIdx] ?? {
+    turnNumber: 1,
+    actions: [],
+    noblePhantasms: [],
+    cardStrategy: {
+      priority: "BusterFirst",
+      preferredSlots: [1, 2, 3],
+      preferSameOwnerBraveChain: true,
+    },
+  };
   const currentMc =
     mysticCodes.find((m) => m.id === currentPreset.mysticCodeId) ||
     mysticCodes[0];
@@ -116,18 +131,46 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
     setTimeout(() => setSaveToast(null), 2400);
   };
 
-  const updateWave = (
-    updater: (w: BattlePreset["waves"][0]) => BattlePreset["waves"][0]
-  ) => {
-    const nextWaves = [...currentPreset.waves] as BattlePreset["waves"];
-    nextWaves[activeWaveIdx] = updater({ ...nextWaves[activeWaveIdx] });
-    onChangePreset({ ...currentPreset, waves: nextWaves });
+  const updateTurn = (updater: (t: TurnPlan) => TurnPlan) => {
+    const nextTurns = currentPreset.turns.map((t, idx) =>
+      idx === safeTurnIdx ? updater({ ...t }) : t
+    );
+    onChangePreset({ ...currentPreset, turns: nextTurns });
+  };
+
+  const addTurn = () => {
+    if (currentPreset.turns.length >= 12) return;
+    const nextNum = currentPreset.turns.length + 1;
+    const nextTurns: TurnPlan[] = [
+      ...currentPreset.turns,
+      {
+        turnNumber: nextNum,
+        actions: [],
+        noblePhantasms: [],
+        cardStrategy: {
+          priority: activeTurn.cardStrategy.priority,
+          preferredSlots: [...(activeTurn.cardStrategy.preferredSlots || [1, 2, 3])],
+          preferSameOwnerBraveChain: activeTurn.cardStrategy.preferSameOwnerBraveChain ?? true,
+        },
+      },
+    ];
+    onChangePreset({ ...currentPreset, turns: nextTurns });
+    setActiveTurnIdx(nextTurns.length - 1);
+  };
+
+  const removeCurrentTurn = () => {
+    if (currentPreset.turns.length <= 1) return;
+    const nextTurns = currentPreset.turns
+      .filter((_, idx) => idx !== safeTurnIdx)
+      .map((t, idx) => ({ ...t, turnNumber: idx + 1 }));
+    onChangePreset({ ...currentPreset, turns: nextTurns });
+    setActiveTurnIdx(Math.max(0, safeTurnIdx - 1));
   };
 
   const appendAction = (action: WaveAction) => {
-    updateWave((w) => ({
-      ...w,
-      actions: [...w.actions, action],
+    updateTurn((t) => ({
+      ...t,
+      actions: [...t.actions, action],
     }));
   };
 
@@ -230,18 +273,18 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
   };
 
   const toggleNpSlot = (slot: number) => {
-    updateWave((w) => {
-      const exists = w.noblePhantasms.find((n) => n.slot === slot);
+    updateTurn((t) => {
+      const exists = t.noblePhantasms.find((n) => n.slot === slot);
       if (exists) {
         return {
-          ...w,
-          noblePhantasms: w.noblePhantasms.filter((n) => n.slot !== slot),
+          ...t,
+          noblePhantasms: t.noblePhantasms.filter((n) => n.slot !== slot),
         };
       }
       return {
-        ...w,
+        ...t,
         noblePhantasms: [
-          ...w.noblePhantasms,
+          ...t.noblePhantasms,
           { slot, checkNpGauge: true, minNpPercent: 100 },
         ],
       };
@@ -250,13 +293,27 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
 
   const moveAction = (idx: number, dir: -1 | 1) => {
     const nextIdx = idx + dir;
-    if (nextIdx < 0 || nextIdx >= activeWave.actions.length) return;
-    updateWave((w) => {
-      const arr = [...w.actions];
+    if (nextIdx < 0 || nextIdx >= activeTurn.actions.length) return;
+    updateTurn((t) => {
+      const arr = [...t.actions];
       const [item] = arr.splice(idx, 1);
       arr.splice(nextIdx, 0, item);
-      return { ...w, actions: arr };
+      return { ...t, actions: arr };
     });
+  };
+
+  const promotePreferredSlot = (slot: number) => {
+    const cur = activeTurn.cardStrategy.preferredSlots?.length
+      ? activeTurn.cardStrategy.preferredSlots
+      : [1, 2, 3];
+    const next = [slot, ...cur.filter((s) => s !== slot)];
+    updateTurn((t) => ({
+      ...t,
+      cardStrategy: {
+        ...t.cardStrategy,
+        preferredSlots: next,
+      },
+    }));
   };
 
   const handleDuplicatePreset = async () => {
@@ -289,9 +346,36 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as BattlePreset;
-        if (!parsed.id || !parsed.waves) throw new Error("预设结构不合法");
-        parsed.id = `preset_${Date.now()}`;
+        const raw = JSON.parse(String(reader.result)) as BattlePreset & {
+          waves?: Array<TurnPlan & { waveNumber?: number }>;
+        };
+        if (!raw.id || (!raw.turns && !raw.waves)) throw new Error("预设结构不合法");
+        const normalizedTurns: TurnPlan[] = (raw.turns ?? raw.waves ?? []).map(
+          (t, i) => ({
+            turnNumber: i + 1,
+            actions: t.actions ?? [],
+            noblePhantasms: t.noblePhantasms ?? [],
+            cardStrategy: {
+              priority: t.cardStrategy?.priority ?? "BusterFirst",
+              preferredSlots: t.cardStrategy?.preferredSlots?.length
+                ? t.cardStrategy.preferredSlots
+                : [1, 2, 3],
+              preferSameOwnerBraveChain:
+                t.cardStrategy?.preferSameOwnerBraveChain ?? true,
+            },
+          })
+        );
+        const parsed: BattlePreset = {
+          ...raw,
+          id: `preset_${Date.now()}`,
+          turns: normalizedTurns,
+          overflowAction: raw.overflowAction ?? "AutoCleanup",
+          overflowStrategy: raw.overflowStrategy ?? {
+            priority: "BusterFirst",
+            preferredSlots: [1, 2, 3],
+            preferSameOwnerBraveChain: true,
+          },
+        };
         await onSavePreset(parsed);
         onSelectPresetId(parsed.id);
         showToast(`已导入预设「${parsed.name}」`);
@@ -563,42 +647,72 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
         </div>
       </section>
 
-      {/* LEVEL 1 — 3-Wave Tactical Timeline (Nous Hardware Switcher + Vellum Spec Deck) */}
+      {/* LEVEL 1 — Dynamic Turn 1..N Tactical Timeline (Nous Hardware Switcher + Vellum Spec Deck) */}
       <section className="hermes-spec-sheet hermes-reg-corners p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="hermes-hardware-bar min-w-[340px]" role="tablist">
-            {[0, 1, 2].map((idx) => {
-              const active = activeWaveIdx === idx;
-              const count = currentPreset.waves[idx].actions.length;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-active={active ? "true" : "false"}
-                  onClick={() => setActiveWaveIdx(idx as 0 | 1 | 2)}
-                  className="hermes-hardware-tab hermes-tabular"
-                >
-                  <span>WAVE 0{idx + 1}</span>
-                  <span
-                    className="px-1.5 py-0.5 text-[10px] rounded-[2px]"
-                    style={{
-                      backgroundColor: active
-                        ? "rgba(255,255,255,0.18)"
-                        : "rgba(255,255,255,0.08)",
-                      color: active && count > 0 ? "var(--hermes-signal)" : "inherit",
-                    }}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="hermes-hardware-bar flex-wrap" role="tablist">
+              {currentPreset.turns.map((turn, idx) => {
+                const active = safeTurnIdx === idx;
+                const count = turn.actions.length;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    data-active={active ? "true" : "false"}
+                    onClick={() => setActiveTurnIdx(idx)}
+                    className="hermes-hardware-tab hermes-tabular"
                   >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
+                    <span>TURN {String(idx + 1).padStart(2, "0")}</span>
+                    <span
+                      className="px-1.5 py-0.5 text-[10px] rounded-[2px]"
+                      style={{
+                        backgroundColor: active
+                          ? "rgba(255,255,255,0.18)"
+                          : "rgba(255,255,255,0.08)",
+                        color:
+                          active && count > 0
+                            ? "var(--hermes-signal)"
+                            : "inherit",
+                      }}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {currentPreset.turns.length < 12 && (
+              <button
+                type="button"
+                onClick={addTurn}
+                className="h-9 px-2.5 border border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] hover:border-[var(--color-accent)] text-xs font-medium text-[var(--color-text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                title="追加下一回合配置"
+              >
+                <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                新增回合
+              </button>
+            )}
+
+            {currentPreset.turns.length > 1 && (
+              <button
+                type="button"
+                onClick={removeCurrentTurn}
+                className="h-9 px-2 border border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] hover:border-[var(--color-error)] hover:text-[var(--color-text-error)] text-xs text-[var(--color-text-secondary)] inline-flex items-center gap-1 cursor-pointer"
+                title={`删除第 ${safeTurnIdx + 1} 回合`}
+                aria-label={`删除第 ${safeTurnIdx + 1} 回合`}
+              >
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
+              </button>
+            )}
           </div>
 
           <span className="text-xs font-mono text-[var(--color-text-secondary)]">
-            CLICK SKILL TO APPEND → WAVE 0{activeWaveIdx + 1}
+            TURN {String(safeTurnIdx + 1).padStart(2, "0")} /{" "}
+            {String(currentPreset.turns.length).padStart(2, "0")} · 按回合顺序自动递增执行
           </span>
         </div>
 
@@ -758,7 +872,7 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
             <Button
               variant="primary"
               size="sm"
-              label={`确认加入第 ${activeWaveIdx + 1} 面`}
+              label={`确认加入第 ${safeTurnIdx + 1} 回合`}
               onClick={confirmPendingSkill}
             />
           </div>
@@ -807,12 +921,12 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
 
         {/* Ordered Action Steps — Clean Editorial Hairline Rows (Zero Card Wrappers) */}
         <div className="border-t border-[var(--color-border)]">
-          {activeWave.actions.length === 0 ? (
+          {activeTurn.actions.length === 0 ? (
             <div className="py-8 text-center text-xs text-[var(--color-text-secondary)] border-b border-[var(--color-border)]">
-              第 {activeWaveIdx + 1} 面暂无前置技能，直接进入宝具与指令卡阶段
+              第 {safeTurnIdx + 1} 回合暂无前置技能，直接进入宝具与指令卡阶段
             </div>
           ) : (
-            activeWave.actions.map((act, i) => (
+            activeTurn.actions.map((act, i) => (
               <div
                 key={act.id}
                 className="hermes-row py-2.5 px-2 flex items-center justify-between gap-3 text-xs group"
@@ -898,7 +1012,7 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => moveAction(i, 1)}
-                    disabled={i === activeWave.actions.length - 1}
+                    disabled={i === activeTurn.actions.length - 1}
                     className="p-1.5 rounded-[4px] hover:bg-[var(--color-overlay-hover)] text-[var(--color-text-secondary)] disabled:opacity-25 cursor-pointer"
                     aria-label="下移步骤"
                   >
@@ -907,9 +1021,9 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      updateWave((w) => ({
-                        ...w,
-                        actions: w.actions.filter((_, idx) => idx !== i),
+                      updateTurn((t) => ({
+                        ...t,
+                        actions: t.actions.filter((_, idx) => idx !== i),
                       }))
                     }
                     className="p-1.5 rounded-[4px] hover:bg-[var(--color-error-muted)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-error)] cursor-pointer"
@@ -923,15 +1037,15 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
           )}
         </div>
 
-        {/* NP Order & Command Card Strategy — Clean 2-Column Editorial Row */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
+        {/* NP Order & Command Card Strategy (Color + Owner Character) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-1">
           <div className="space-y-2">
             <div className="hermes-section-label">
-              第 {activeWaveIdx + 1} 面宝具释放顺序（点击连携 OC）
+              第 {safeTurnIdx + 1} 回合宝具释放顺序（点击连携 OC）
             </div>
             <div className="grid grid-cols-3 gap-2">
               {[1, 2, 3].map((slot) => {
-                const orderIdx = activeWave.noblePhantasms.findIndex(
+                const orderIdx = activeTurn.noblePhantasms.findIndex(
                   (n) => n.slot === slot
                 );
                 const active = orderIdx !== -1;
@@ -953,42 +1067,75 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="hermes-section-label">残血补刀出牌策略</div>
-            <div className="flex items-center gap-3">
+          <div className="space-y-2.5">
+            <div className="hermes-section-label">
+              指令卡选牌策略（颜色 + 归属角色）
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
               <select
-                value={activeWave.cardStrategy.priority}
+                value={
+                  activeTurn.cardStrategy.priority === "WeakFirst"
+                    ? "BusterFirst"
+                    : activeTurn.cardStrategy.priority
+                }
                 onChange={(e) =>
-                  updateWave((w) => ({
-                    ...w,
+                  updateTurn((t) => ({
+                    ...t,
                     cardStrategy: {
-                      ...w.cardStrategy,
+                      ...t.cardStrategy,
                       priority: e.target.value as CardPriorityMode,
                     },
                   }))
                 }
-                className="hermes-field h-9 px-3 text-xs flex-1 cursor-pointer"
+                className="hermes-field h-9 px-3 text-xs flex-1 min-w-[180px] cursor-pointer"
               >
-                <option value="BusterFirst">Buster 红卡高伤优先</option>
-                <option value="ArtsFirst">Arts 蓝卡回收优先</option>
-                <option value="QuickFirst">Quick 绿卡打星优先</option>
-                <option value="WeakFirst">职阶克制红标最优先</option>
-                <option value="SameColorChain">凑同色三连 (Brave) 优先</option>
+                <option value="BusterFirst">Buster 红卡优先</option>
+                <option value="ArtsFirst">Arts 蓝卡优先</option>
+                <option value="QuickFirst">Quick 绿卡优先</option>
+                <option value="OwnerFirst">指定角色优先（按站位顺位）</option>
+                <option value="SameColorChain">凑同色三连优先</option>
               </select>
 
               <Switch
-                label="克制加权"
-                value={activeWave.cardStrategy.preferWeak}
+                label="同角色三连"
+                value={activeTurn.cardStrategy.preferSameOwnerBraveChain ?? true}
                 onChange={(checked) =>
-                  updateWave((w) => ({
-                    ...w,
+                  updateTurn((t) => ({
+                    ...t,
                     cardStrategy: {
-                      ...w.cardStrategy,
-                      preferWeak: checked,
+                      ...t.cardStrategy,
+                      preferSameOwnerBraveChain: checked,
                     },
                   }))
                 }
               />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-[var(--color-text-secondary)] mr-1">
+                角色优先顺位（点击置顶）：
+              </span>
+              {(activeTurn.cardStrategy.preferredSlots?.length
+                ? activeTurn.cardStrategy.preferredSlots
+                : [1, 2, 3]
+              ).map((slot, rank) => {
+                const name =
+                  currentPreset.party[slot - 1]?.servantName || `${slot}号位`;
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => promotePreferredSlot(slot)}
+                    className={`px-2 py-0.5 rounded-[3px] border text-[11px] hermes-tabular cursor-pointer transition-colors ${
+                      rank === 0
+                        ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)] font-semibold"
+                        : "border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                    }`}
+                  >
+                    #{rank + 1} {slot}号·{name.slice(0, 6)}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1016,6 +1163,13 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
             </strong>
             <span className="mx-2 text-[var(--color-border-emphasized)]">·</span>
             补体 <strong>{appleSummaryText}</strong>
+            <span className="mx-2 text-[var(--color-border-emphasized)]">·</span>
+            超回合{" "}
+            <strong>
+              {currentPreset.overflowAction === "PauseForTakeover"
+                ? "暂停等待接管"
+                : "自动平A补刀"}
+            </strong>
             {currentPreset.loopPolicy.clearFinalAp ? " · 清空末管自然体力" : ""}
           </div>
         </div>
@@ -1250,23 +1404,60 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
 
           <Divider />
 
+          <div className="space-y-2.5">
+            <div className="hermes-section-label">
+              超出预设回合（&gt; {currentPreset.turns.length} 回合）处理方式
+            </div>
+            <select
+              value={currentPreset.overflowAction ?? "AutoCleanup"}
+              onChange={(e) =>
+                onChangePreset({
+                  ...currentPreset,
+                  overflowAction: e.target.value as OverflowTurnAction,
+                })
+              }
+              className="hermes-field w-full h-9 px-3 text-xs cursor-pointer"
+            >
+              <option value="AutoCleanup">
+                自动平A补刀（跳过技能，按颜色+角色规则出牌）
+              </option>
+              <option value="PauseForTakeover">
+                暂停等待人工 / Agent 接管（触发 TurnCheckpoint）
+              </option>
+            </select>
+          </div>
+
+          <Divider />
+
           <div className="space-y-3">
             <div className="hermes-section-label">允许自动食用的补体道具</div>
             <div className="space-y-2.5">
               {APPLE_LABELS.map((item) => {
-                const checked = currentPreset.loopPolicy.appleTypes.includes(
-                  item.key
-                );
+                const isSqLocked =
+                  item.key === "SaintQuartz" && !allowSaintQuartzRefill;
+                const checked =
+                  !isSqLocked &&
+                  currentPreset.loopPolicy.appleTypes.includes(item.key);
                 return (
                   <div
                     key={item.key}
-                    className="flex items-center justify-between py-1"
+                    className={`flex items-center justify-between py-1 ${
+                      isSqLocked ? "opacity-60" : ""
+                    }`}
                   >
                     <Switch
-                      label={item.label}
-                      description={`恢复 ${item.badge}`}
+                      label={
+                        isSqLocked ? `${item.label}（已锁定）` : item.label
+                      }
+                      description={
+                        isSqLocked
+                          ? "请先在「参数设置」二次确认解锁圣晶石回体开关"
+                          : `恢复 ${item.badge}`
+                      }
+                      isDisabled={isSqLocked}
                       value={checked}
                       onChange={(nextChecked) => {
+                        if (isSqLocked) return;
                         const cur = currentPreset.loopPolicy.appleTypes;
                         const next: AppleType[] = nextChecked
                           ? [...cur, item.key]
@@ -1280,6 +1471,12 @@ export const BattlePlannerPanel: React.FC<BattlePlannerPanelProps> = ({
                         });
                       }}
                     />
+                    {isSqLocked && (
+                      <Lock
+                        className="w-3.5 h-3.5 text-[var(--color-text-secondary)] shrink-0 ml-2"
+                        strokeWidth={1.7}
+                      />
+                    )}
                   </div>
                 );
               })}

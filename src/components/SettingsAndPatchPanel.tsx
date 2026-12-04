@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { PackagePlus, Download, Save, ShieldCheck } from "lucide-react";
+import { PackagePlus, Download, Save, ShieldCheck, Lock } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -61,6 +61,7 @@ export const SettingsAndPatchPanel: React.FC<SettingsAndPatchPanelProps> = ({
     error?: boolean;
   } | null>(null);
   const [draggingZip, setDraggingZip] = useState(false);
+  const [confirmingSqUnlock, setConfirmingSqUnlock] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
@@ -209,6 +210,51 @@ export const SettingsAndPatchPanel: React.FC<SettingsAndPatchPanelProps> = ({
               />
             </div>
           ))}
+          <div className="hermes-row py-3.5 px-1 space-y-2.5">
+            <Switch
+              label="允许自动消耗圣晶石恢复体力（默认锁定）"
+              description="关闭时引擎绝对禁止点击圣晶石回体，即使脚本勾选圣晶石也会自动跳过并暂停"
+              labelPosition="start"
+              labelSpacing="spread"
+              width="100%"
+              value={draft.allowSaintQuartzRefill}
+              onChange={(checked) => {
+                if (checked) {
+                  setConfirmingSqUnlock(true);
+                } else {
+                  setConfirmingSqUnlock(false);
+                  setDraft({ ...draft, allowSaintQuartzRefill: false });
+                }
+              }}
+            />
+            {confirmingSqUnlock && !draft.allowSaintQuartzRefill && (
+              <div className="rounded-[4px] border border-[var(--color-error)] bg-[var(--color-error-muted)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2 text-[var(--color-text-error)]">
+                  <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                  <span>
+                    二次确认：解锁后若脚本勾选「圣晶石」，体力耗尽且无可用苹果时将消耗圣晶石回体。
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="保持锁定"
+                    onClick={() => setConfirmingSqUnlock(false)}
+                  />
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    label="确认解锁"
+                    onClick={() => {
+                      setDraft({ ...draft, allowSaintQuartzRefill: true });
+                      setConfirmingSqUnlock(false);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* LEVEL 2 — Advanced Engine Tuning & Subtitle Advisory */}
@@ -262,20 +308,36 @@ export const SettingsAndPatchPanel: React.FC<SettingsAndPatchPanelProps> = ({
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-xs font-medium text-[var(--color-text-secondary)]">
-                自定义 ADB 可执行文件路径（留空则自动探测 MuMu Pro / Homebrew /
-                Android SDK）
-              </label>
-              <input
-                type="text"
-                value={draft.customAdbPath}
-                onChange={(e) =>
-                  setDraft({ ...draft, customAdbPath: e.target.value })
-                }
-                placeholder="例如：/opt/homebrew/bin/adb 或 /Applications/MuMuPlayer.app/.../adb"
-                className="hermes-field w-full h-9 px-3 text-xs font-mono"
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-[var(--color-text-secondary)]">
+                  自定义 ADB 可执行文件路径（留空则自动探测 MuMu Pro / BlueStacks / Homebrew）
+                </label>
+                <input
+                  type="text"
+                  value={draft.customAdbPath}
+                  onChange={(e) =>
+                    setDraft({ ...draft, customAdbPath: e.target.value })
+                  }
+                  placeholder="例如：/opt/homebrew/bin/adb 或 /Applications/MuMuPlayer.app/.../adb"
+                  className="hermes-field w-full h-9 px-3 text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-[var(--color-text-secondary)]">
+                  图鉴同步可选 HTTP / SOCKS5 代理（留空默认直连或跟随系统代理）
+                </label>
+                <input
+                  type="text"
+                  value={draft.httpProxy}
+                  onChange={(e) =>
+                    setDraft({ ...draft, httpProxy: e.target.value })
+                  }
+                  placeholder="例如：http://127.0.0.1:7890 或 socks5://127.0.0.1:1080"
+                  className="hermes-field w-full h-9 px-3 text-xs font-mono"
+                />
+              </div>
             </div>
 
             <div className="border-t border-[var(--color-border)]">

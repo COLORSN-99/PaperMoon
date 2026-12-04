@@ -4,7 +4,9 @@ import type {
   AdbDiscoveryStatus,
   AppSettings,
   BattlePreset,
+  CalibrationOverlay,
   CapturePreview,
+  CatalogSyncReport,
   EngineLogEntry,
   EngineStatusSnapshot,
   FpCeConfig,
@@ -12,6 +14,7 @@ import type {
   GameScreenKind,
   LotteryConfig,
   ServantRecord,
+  ServerRegion,
   TemplateCategory,
   TemplateMeta,
 } from "./types";
@@ -38,6 +41,8 @@ let webSettings: AppSettings = {
   antiDetectJitter: true,
   clearRemainingAp: false,
   subtitleWarningAck: false,
+  httpProxy: "",
+  allowSaintQuartzRefill: false,
 };
 
 const webFallbackGameData: GameDataBundle = {
@@ -103,6 +108,32 @@ const webFallbackGameData: GameDataBundle = {
       ],
     },
   ],
+  craftEssences: [
+    {
+      id: "ce_atlas_cn_862",
+      collectionNo: 862,
+      nameCn: "迦勒底午茶时光",
+      nameJp: "カルデア・ティータイム",
+      rarity: 5,
+      atkMax: 500,
+      hpMax: 500,
+      effectSummary: "通关时获得的羁绊点数增加15%（助战装备）",
+      faceUrl: "",
+      region: "CN",
+    },
+    {
+      id: "ce_atlas_cn_34",
+      collectionNo: 34,
+      nameCn: "万华镜",
+      nameJp: "カレイドスコープ",
+      rarity: 5,
+      atkMax: 2000,
+      hpMax: 0,
+      effectSummary: "以NP80%/100%状态开始战斗",
+      faceUrl: "",
+      region: "CN",
+    },
+  ],
   mysticCodes: [
     {
       id: "mc_decisive_battle",
@@ -135,7 +166,7 @@ function makeFallbackSvgDataUri(): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
     <rect width="960" height="540" fill="#141829"/>
     <rect x="0" y="0" width="960" height="62" fill="#1b346b"/>
-    <text x="32" y="38" fill="#e2e8f0" font-size="18" font-family="sans-serif">PaperMoon · FGO 1920×1080 沙盒画面预览 (Web 预览模式)</text>
+    <text x="32" y="38" fill="#e2e8f0" font-size="18" font-family="sans-serif">PaperMoon · 1920×1080 离线界面预览 (仅浏览器预览模式)</text>
     <rect x="55" y="145" width="830" height="110" rx="8" fill="#e2e8f0"/>
     <rect x="72" y="158" width="76" height="64" rx="6" fill="#5c94ee"/>
     <rect x="72" y="226" width="76" height="22" rx="4" fill="#3da8d4"/>
@@ -155,24 +186,17 @@ export const backend = {
         adbAvailable: false,
         resolvedAdbPath: null,
         candidatePaths: ["/opt/homebrew/bin/adb"],
-        devices: [
-          {
-            serial: "mock://fgo-sim",
-            state: "device",
-            model: "PaperMoon 内置 FGO 沙盒演练设备",
-            isMock: true,
-            resolution: "1920x1080",
-            foregroundApp: "com.bilibili.fatego (模拟环境)",
-          },
-        ],
-        activeSerial: "mock://fgo-sim",
+        devices: [],
+        activeSerial: null,
       };
     }
     return invoke("discover_adb_devices");
   },
 
   async connectAdbDevice(address: string): Promise<string> {
-    if (!isTauriEnv()) return `已连接沙盒: ${address}`;
+    if (!isTauriEnv()) {
+      throw new Error(`请在桌面端应用中连接真实 ADB 模拟器 (${address})`);
+    }
     return invoke("connect_adb_device", { address });
   },
 
@@ -184,11 +208,6 @@ export const backend = {
   async selectAdbDevice(serial: string | null): Promise<void> {
     if (!isTauriEnv()) return;
     return invoke("select_adb_device", { serial });
-  },
-
-  async setMockSimulatorScene(screen: GameScreenKind, wave: number): Promise<void> {
-    if (!isTauriEnv()) return;
-    return invoke("set_mock_simulator_scene", { screen, wave });
   },
 
   async captureLivePreview(): Promise<CapturePreview> {
@@ -208,16 +227,63 @@ export const backend = {
         detectedWave: 1,
         npBars: [100, 80, 100],
         detectedCards: [
-          { index: 1, color: "Arts", isWeak: false, isResist: false },
-          { index: 2, color: "Buster", isWeak: true, isResist: false },
-          { index: 3, color: "Buster", isWeak: true, isResist: false },
-          { index: 4, color: "Quick", isWeak: false, isResist: false },
-          { index: 5, color: "Arts", isWeak: true, isResist: false },
+          { index: 1, color: "Arts", ownerSlot: 1, ownerServantId: "svt_355" },
+          { index: 2, color: "Buster", ownerSlot: 1, ownerServantId: "svt_355" },
+          { index: 3, color: "Buster", ownerSlot: 2, ownerServantId: "svt_284" },
+          { index: 4, color: "Quick", ownerSlot: 3, ownerServantId: "svt_284" },
+          { index: 5, color: "Arts", ownerSlot: 2, ownerServantId: "svt_284" },
         ],
         timestamp: new Date().toLocaleTimeString(),
       };
     }
     return invoke("capture_live_preview");
+  },
+
+  async getCalibrationOverlay(
+    screen: GameScreenKind
+  ): Promise<CalibrationOverlay> {
+    if (!isTauriEnv()) {
+      return {
+        screen,
+        points: [
+          { label: "Attack", x: 1705, y: 905, group: "primary" },
+          { label: "S1-1", x: 108, y: 862, group: "skill" },
+          { label: "S1-2", x: 242, y: 862, group: "skill" },
+          { label: "S1-3", x: 376, y: 862, group: "skill" },
+          { label: "Master", x: 1792, y: 472, group: "secondary" },
+        ],
+        rects: [
+          { label: "Attack Anchor", x: 1650, y: 855, w: 110, h: 95, group: "anchor" },
+          { label: "NP Bar 1", x: 245, y: 996, w: 165, h: 8, group: "np" },
+          { label: "NP Bar 2", x: 720, y: 996, w: 165, h: 8, group: "np" },
+          { label: "NP Bar 3", x: 1195, y: 996, w: 165, h: 8, group: "np" },
+        ],
+      };
+    }
+    return invoke("get_calibration_overlay", { screen });
+  },
+
+  async analyzeLocalScreenshot(imageBase64: string): Promise<CapturePreview> {
+    if (!isTauriEnv()) {
+      return {
+        base64Png: imageBase64,
+        viewport: {
+          rawWidth: 1920,
+          rawHeight: 1080,
+          offsetX: 0,
+          offsetY: 0,
+          activeWidth: 1920,
+          activeHeight: 1080,
+          isNotchAdapted: false,
+        },
+        detectedScreen: "BattleReady",
+        detectedWave: 1,
+        npBars: [100, 50, 0],
+        detectedCards: [],
+        timestamp: new Date().toLocaleTimeString(),
+      };
+    }
+    return invoke("analyze_local_screenshot", { imageBase64 });
   },
 
   async sendTestTap(refX: number, refY: number): Promise<void> {
@@ -256,9 +322,21 @@ export const backend = {
     return invoke("delete_template", { id });
   },
 
-  async getStaticGamedata(): Promise<GameDataBundle> {
+  async getStaticGamedata(region?: ServerRegion): Promise<GameDataBundle> {
     if (!isTauriEnv()) return webFallbackGameData;
-    return invoke("get_static_gamedata");
+    return invoke("get_static_gamedata", { region: region ?? null });
+  },
+
+  async syncAtlasCatalog(region: ServerRegion): Promise<CatalogSyncReport> {
+    if (!isTauriEnv()) {
+      return {
+        region,
+        servantsTotal: webFallbackGameData.servants.length,
+        craftEssencesTotal: webFallbackGameData.craftEssences.length,
+        syncedAt: new Date().toLocaleTimeString(),
+      };
+    }
+    return invoke("sync_atlas_catalog", { region });
   },
 
   async mergeSyncedServants(servants: ServantRecord[]): Promise<number> {
@@ -305,33 +383,61 @@ export const backend = {
           ],
           mysticCodeId: "mc_decisive_battle",
           mysticCodeName: "决战用迦勒底制服（新换人服）",
-          waves: [
+          turns: [
             {
-              waveNumber: 1,
+              turnNumber: 1,
               actions: [
                 { kind: "servantSkill", id: "a1", actorSlot: 1, skillIndex: 1, note: "群体加攻" },
                 { kind: "servantSkill", id: "a2", actorSlot: 2, skillIndex: 1, note: "群充30%" },
               ],
               noblePhantasms: [{ slot: 1, checkNpGauge: true, minNpPercent: 100 }],
-              cardStrategy: { priority: "ArtsFirst", preferWeak: true, allowCleanupTurns: true, maxCleanupTurns: 2 },
+              cardStrategy: {
+                priority: "ArtsFirst",
+                preferredSlots: [1, 2, 3],
+                preferSameOwnerBraveChain: true,
+              },
             },
             {
-              waveNumber: 2,
+              turnNumber: 2,
               actions: [{ kind: "servantSkill", id: "a3", actorSlot: 3, skillIndex: 1, note: "助战群充30%" }],
               noblePhantasms: [{ slot: 1, checkNpGauge: true, minNpPercent: 100 }],
-              cardStrategy: { priority: "ArtsFirst", preferWeak: true, allowCleanupTurns: true, maxCleanupTurns: 2 },
+              cardStrategy: {
+                priority: "ArtsFirst",
+                preferredSlots: [1, 2, 3],
+                preferSameOwnerBraveChain: true,
+              },
             },
             {
-              waveNumber: 3,
+              turnNumber: 3,
               actions: [{ kind: "servantSkill", id: "a4", actorSlot: 1, skillIndex: 3, note: "自充50%" }],
               noblePhantasms: [{ slot: 1, checkNpGauge: true, minNpPercent: 100 }],
-              cardStrategy: { priority: "BusterFirst", preferWeak: true, allowCleanupTurns: true, maxCleanupTurns: 3 },
+              cardStrategy: {
+                priority: "BusterFirst",
+                preferredSlots: [1, 2, 3],
+                preferSameOwnerBraveChain: true,
+              },
             },
           ],
+          overflowAction: "AutoCleanup",
+          overflowStrategy: {
+            priority: "BusterFirst",
+            preferredSlots: [1, 2, 3],
+            preferSameOwnerBraveChain: true,
+          },
           support: {
             classTab: "Caster",
             specialShiftAdapt: false,
             recognitionMode: "ServantOnly",
+            servantCandidates: [
+              {
+                id: "cand_svt_284",
+                name: "阿尔托莉雅·卡斯特",
+                catalogId: "svt_284",
+                templateId: null,
+                faceUrl: null,
+              },
+            ],
+            ceCandidates: [],
             servantTemplateId: null,
             servantNameHint: "阿尔托莉雅·卡斯特",
             ceTemplateId: null,
@@ -404,7 +510,7 @@ export const backend = {
         fpTenPulls: 0,
         ceBombBatchesDone: 0,
         lastDetectedScreen: "SupportSelect",
-        currentStepText: "待命 — 连接 MuMu模拟器Pro 或使用内置沙盒即可启动",
+        currentStepText: "待命 · 连接 MuMu模拟器Pro 或 BlueStacks 后即可启动",
         elapsedSeconds: 0,
         activeFrontline: ["伊吹童子〔Berserker〕", "阿尔托莉雅·卡斯特", "阿尔托莉雅·卡斯特 (助战)"],
       };

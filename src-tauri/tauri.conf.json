@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PaperMoon",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "com.papermoon.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -29,6 +29,7 @@
   "bundle": {
     "active": true,
     "targets": ["app", "dmg"],
+    "externalBin": ["binaries/papermoon_ocr"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

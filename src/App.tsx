@@ -89,6 +89,7 @@ export const App: React.FC = () => {
   });
   const [gameData, setGameData] = useState<GameDataBundle>({
     servants: [],
+    craftEssences: [],
     mysticCodes: [],
     materialDrops: [],
   });
@@ -352,6 +353,7 @@ export const App: React.FC = () => {
                 currentPreset={currentPreset}
                 servants={gameData.servants}
                 mysticCodes={gameData.mysticCodes}
+                allowSaintQuartzRefill={settings.allowSaintQuartzRefill}
                 onChangePreset={setCurrentPreset}
                 onSelectPresetId={(id) => {
                   const found = presets.find((p) => p.id === id);
@@ -372,6 +374,8 @@ export const App: React.FC = () => {
             {activeNav === "support" && (
               <SupportConfigPanel
                 preset={currentPreset}
+                servants={gameData.servants}
+                craftEssences={gameData.craftEssences}
                 templates={templates}
                 onChangePreset={setCurrentPreset}
                 onTemplatesChanged={setTemplates}
@@ -414,9 +418,11 @@ export const App: React.FC = () => {
             {activeNav === "database" && (
               <DatabaseLookupPanel
                 servants={gameData.servants}
+                craftEssences={gameData.craftEssences}
                 materials={gameData.materialDrops}
-                onServantsSynced={async () => {
-                  const gd = await backend.getStaticGamedata();
+                defaultRegion={settings.serverRegion}
+                onCatalogSynced={async (region) => {
+                  const gd = await backend.getStaticGamedata(region);
                   setGameData(gd);
                 }}
               />

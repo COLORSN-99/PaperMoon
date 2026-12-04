@@ -43,6 +43,10 @@ pub struct AppSettings {
     pub anti_detect_jitter: bool,
     pub clear_remaining_ap: bool,
     pub subtitle_warning_ack: bool,
+    #[serde(default)]
+    pub http_proxy: String,
+    #[serde(default)]
+    pub allow_saint_quartz_refill: bool,
 }
 
 impl Default for AppSettings {
@@ -61,6 +65,8 @@ impl Default for AppSettings {
             anti_detect_jitter: true,
             clear_remaining_ap: false,
             subtitle_warning_ack: false,
+            http_proxy: String::new(),
+            allow_saint_quartz_refill: false,
         }
     }
 }
@@ -81,7 +87,6 @@ pub struct AdbDeviceInfo {
     pub serial: String,
     pub state: String,
     pub model: String,
-    pub is_mock: bool,
     pub resolution: String,
     pub foreground_app: String,
 }
@@ -111,7 +116,13 @@ pub enum CardColor {
 pub struct DetectedCardInfo {
     pub index: u8,
     pub color: CardColor,
+    #[serde(default)]
+    pub owner_slot: Option<u8>,
+    #[serde(default)]
+    pub owner_servant_id: Option<String>,
+    #[serde(default)]
     pub is_weak: bool,
+    #[serde(default)]
     pub is_resist: bool,
 }
 
@@ -217,16 +228,29 @@ pub enum CardPriorityMode {
     BusterFirst,
     ArtsFirst,
     QuickFirst,
-    WeakFirst,
+    OwnerFirst,
     SameColorChain,
+    /// Legacy alias kept only for backwards-compatible deserialization of old presets
+    WeakFirst,
+}
+
+fn default_preferred_slots() -> Vec<u8> {
+    vec![1, 2, 3]
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CardStrategy {
     pub priority: CardPriorityMode,
+    #[serde(default = "default_preferred_slots")]
+    pub preferred_slots: Vec<u8>,
+    #[serde(default)]
+    pub prefer_same_owner_brave_chain: bool,
+    #[serde(default)]
     pub prefer_weak: bool,
+    #[serde(default)]
     pub allow_cleanup_turns: bool,
+    #[serde(default)]
     pub max_cleanup_turns: u8,
 }
 
@@ -234,21 +258,38 @@ impl Default for CardStrategy {
     fn default() -> Self {
         Self {
             priority: CardPriorityMode::BusterFirst,
-            prefer_weak: true,
+            preferred_slots: vec![1, 2, 3],
+            prefer_same_owner_brave_chain: true,
+            prefer_weak: false,
             allow_cleanup_turns: true,
             max_cleanup_turns: 3,
         }
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OverflowTurnAction {
+    AutoCleanup,
+    PauseForTakeover,
+}
+
+impl Default for OverflowTurnAction {
+    fn default() -> Self {
+        Self::AutoCleanup
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct WavePlan {
-    pub wave_number: u8,
+pub struct TurnPlan {
+    #[serde(alias = "waveNumber")]
+    pub turn_number: u8,
     pub actions: Vec<WaveAction>,
     pub noble_phantasms: Vec<NpCommand>,
     pub card_strategy: CardStrategy,
 }
+
+pub type WavePlan = TurnPlan;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SupportClassTab {
@@ -274,10 +315,27 @@ pub enum SupportRecognitionMode {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct SupportTargetRef {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub catalog_id: Option<String>,
+    #[serde(default)]
+    pub template_id: Option<String>,
+    #[serde(default)]
+    pub face_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SupportConfig {
     pub class_tab: SupportClassTab,
     pub special_shift_adapt: bool,
     pub recognition_mode: SupportRecognitionMode,
+    #[serde(default)]
+    pub servant_candidates: Vec<SupportTargetRef>,
+    #[serde(default)]
+    pub ce_candidates: Vec<SupportTargetRef>,
     pub servant_template_id: Option<String>,
     pub servant_name_hint: Option<String>,
     pub ce_template_id: Option<String>,
@@ -298,6 +356,8 @@ impl Default for SupportConfig {
             class_tab: SupportClassTab::Caster,
             special_shift_adapt: false,
             recognition_mode: SupportRecognitionMode::ServantOnly,
+            servant_candidates: Vec::new(),
+            ce_candidates: Vec::new(),
             servant_template_id: None,
             servant_name_hint: Some("阿尔托莉雅·卡斯特".to_string()),
             ce_template_id: None,
@@ -353,9 +413,36 @@ pub struct BattlePreset {
     pub party: Vec<Option<PartySlotConfig>>,
     pub mystic_code_id: String,
     pub mystic_code_name: String,
-    pub waves: [WavePlan; 3],
+    #[serde(alias = "waves")]
+    pub turns: Vec<TurnPlan>,
+    #[serde(default)]
+    pub overflow_action: OverflowTurnAction,
+    #[serde(default)]
+    pub overflow_strategy: CardStrategy,
     pub support: SupportConfig,
     pub loop_policy: LoopPolicy,
+}
+
+impl BattlePreset {
+    pub fn normalize(&mut self) {
+        if self.turns.is_empty() {
+            self.turns.push(TurnPlan {
+                turn_number: 1,
+                actions: Vec::new(),
+                noble_phantasms: Vec::new(),
+                card_strategy: CardStrategy::default(),
+            });
+        }
+        for (idx, turn) in self.turns.iter_mut().enumerate() {
+            turn.turn_number = (idx + 1) as u8;
+            if turn.card_strategy.preferred_slots.is_empty() {
+                turn.card_strategy.preferred_slots = vec![1, 2, 3];
+            }
+        }
+        if self.overflow_strategy.preferred_slots.is_empty() {
+            self.overflow_strategy.preferred_slots = vec![1, 2, 3];
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -431,6 +518,8 @@ pub struct TemplateMeta {
 #[serde(rename_all = "camelCase")]
 pub struct ServantRecord {
     pub id: String,
+    #[serde(default)]
+    pub collection_no: u32,
     pub name_cn: String,
     pub name_jp: String,
     pub aliases: Vec<String>,
@@ -438,7 +527,38 @@ pub struct ServantRecord {
     pub rarity: u8,
     pub np_color: CardColor,
     pub np_type: String,
+    #[serde(default)]
+    pub face_url: String,
+    #[serde(default)]
+    pub region: ServerRegion,
     pub skills: [SkillBrief; 3],
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CraftEssenceRecord {
+    pub id: String,
+    pub collection_no: u32,
+    pub name_cn: String,
+    pub name_jp: String,
+    pub rarity: u8,
+    pub atk_max: u32,
+    pub hp_max: u32,
+    #[serde(default)]
+    pub effect_summary: String,
+    #[serde(default)]
+    pub face_url: String,
+    #[serde(default)]
+    pub region: ServerRegion,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogSyncReport {
+    pub region: ServerRegion,
+    pub servants_total: usize,
+    pub craft_essences_total: usize,
+    pub synced_at: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -495,6 +615,8 @@ pub enum ActiveTaskType {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineStatusSnapshot {
+    #[serde(default)]
+    pub device_serial: Option<String>,
     pub task_type: ActiveTaskType,
     pub paused: bool,
     pub current_wave: u8,
@@ -516,6 +638,7 @@ pub struct EngineStatusSnapshot {
 impl Default for EngineStatusSnapshot {
     fn default() -> Self {
         Self {
+            device_serial: None,
             task_type: ActiveTaskType::Idle,
             paused: false,
             current_wave: 1,
@@ -529,7 +652,7 @@ impl Default for EngineStatusSnapshot {
             fp_ten_pulls: 0,
             ce_bomb_batches_done: 0,
             last_detected_screen: GameScreenKind::Unknown,
-            current_step_text: "待命 — 连接模拟器或启用沙盒设备后即可启动".to_string(),
+            current_step_text: "待命 · 连接 MuMu模拟器Pro 或 BlueStacks 后即可启动".to_string(),
             elapsed_seconds: 0,
             active_frontline: [None, None, None],
         }
@@ -540,8 +663,54 @@ impl Default for EngineStatusSnapshot {
 #[serde(rename_all = "camelCase")]
 pub struct EngineLogEntry {
     pub id: u64,
+    #[serde(default)]
+    pub device_serial: Option<String>,
     pub timestamp: String,
     pub level: String,
     pub module: String,
     pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnCheckpoint {
+    #[serde(default)]
+    pub device_serial: Option<String>,
+    pub preset_id: String,
+    pub current_turn: u8,
+    pub detected_wave: u8,
+    pub screen: GameScreenKind,
+    pub np_bars: [u8; 3],
+    pub detected_cards: Vec<DetectedCardInfo>,
+    pub active_frontline: [Option<String>; 3],
+    pub reason: String,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalibrationPoint {
+    pub label: String,
+    pub x: i32,
+    pub y: i32,
+    pub group: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalibrationRect {
+    pub label: String,
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+    pub group: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalibrationOverlay {
+    pub screen: GameScreenKind,
+    pub points: Vec<CalibrationPoint>,
+    pub rects: Vec<CalibrationRect>,
 }

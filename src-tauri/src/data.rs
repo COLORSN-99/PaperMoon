@@ -1,8 +1,8 @@
 use crate::models::{
     AppleType, BattlePreset, CardColor, CardPriorityMode, CardStrategy, LoopPolicy,
     MasterSkillBrief, MaterialDropRecord, MysticCodeRecord, NpCommand, OrderChangePair,
-    PartySlotConfig, ServantRecord, SkillBrief, SupportClassTab, SupportConfig,
-    SupportRecognitionMode, WaveAction, WavePlan,
+    OverflowTurnAction, PartySlotConfig, ServantRecord, ServerRegion, SkillBrief, SupportClassTab,
+    SupportConfig, SupportRecognitionMode, TurnPlan, WaveAction,
 };
 
 fn skill(name: &str, needs_target: bool, choice_count: u8, summary: &str) -> SkillBrief {
@@ -18,6 +18,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
     vec![
         ServantRecord {
             id: "svt_284".into(),
+            collection_no: 284,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "阿尔托莉雅·卡斯特".into(),
             name_jp: "アルトリア・キャスター".into(),
             aliases: vec!["C呆".into(), "术呆".into(), "Castoria".into(), "蓝拐".into()],
@@ -33,6 +36,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_314".into(),
+            collection_no: 314,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "光之高扬斯卡娅".into(),
             name_jp: "光のコヤンスカヤ".into(),
             aliases: vec!["杀狐".into(), "光狐".into(), "红拐".into(), "Koyanskaya".into()],
@@ -48,6 +54,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_316".into(),
+            collection_no: 316,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "奥伯龙".into(),
             name_jp: "オベロン".into(),
             aliases: vec!["蛾子".into(), "妖精王".into(), "Oberon".into(), "70充".into()],
@@ -63,6 +72,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_215".into(),
+            collection_no: 215,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "斯卡哈·斯卡蒂".into(),
             name_jp: "スカサハ＝スカディ".into(),
             aliases: vec!["CBA".into(), "术师匠".into(), "绿拐".into(), "Skadi".into()],
@@ -78,6 +90,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_357".into(),
+            collection_no: 357,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "斯卡哈·斯卡蒂〔Ruler〕".into(),
             name_jp: "スカサハ＝スカディ〔ルーラー〕".into(),
             aliases: vec!["RBA".into(), "水CBA".into(), "裁师匠".into(), "水师匠".into()],
@@ -93,6 +108,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_150".into(),
+            collection_no: 150,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "梅林".into(),
             name_jp: "マーリン".into(),
             aliases: vec!["梅天理".into(), "花之魔术师".into(), "Merlin".into()],
@@ -108,6 +126,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_352".into(),
+            collection_no: 352,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "阿瓦隆女士".into(),
             name_jp: "レディ・アヴァロン".into(),
             aliases: vec!["旧梅".into(), "女梅林".into(), "普莉特维".into()],
@@ -123,6 +144,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_037".into(),
+            collection_no: 37,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "诸葛孔明〔埃尔梅罗Ⅱ世〕".into(),
             name_jp: "諸葛孔明〔エルメロイⅡ世〕".into(),
             aliases: vec!["孔明".into(), "二世".into(), "劳模".into(), "Waver".into()],
@@ -138,6 +162,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_241".into(),
+            collection_no: 241,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "司马懿〔莱妮丝〕".into(),
             name_jp: "司馬懿〔ライネス〕".into(),
             aliases: vec!["莱妮丝".into(), "师妹".into(), "司马懿".into()],
@@ -153,6 +180,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_016".into(),
+            collection_no: 16,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "阿拉什".into(),
             name_jp: "アーラシュ".into(),
             aliases: vec!["大英雄".into(), "ステラ".into(), "Arash".into(), "流星一条".into()],
@@ -168,6 +198,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_258".into(),
+            collection_no: 258,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "陈宫".into(),
             name_jp: "陳宮".into(),
             aliases: vec!["军师".into(), "大军师".into(), "人间大炮".into(), "Chen Gong".into()],
@@ -183,6 +216,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_309".into(),
+            collection_no: 309,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "摩根".into(),
             name_jp: "モルガン".into(),
             aliases: vec!["王姐".into(), "妻子".into(), "冬之女王".into(), "Morgan".into()],
@@ -198,6 +234,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_247".into(),
+            collection_no: 247,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "阿周那〔Alter〕".into(),
             name_jp: "アルジュナ〔オルタ〕".into(),
             aliases: vec!["狂娜".into(), "神祖娜".into(), "黑阿周那".into(), "芭芭拉".into()],
@@ -213,6 +252,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_355".into(),
+            collection_no: 355,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "伊吹童子〔Berserker〕".into(),
             name_jp: "伊吹童子〔バーサーカー〕".into(),
             aliases: vec!["水伊吹".into(), "狂伊吹".into(), "泳装伊吹".into()],
@@ -228,6 +270,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_386".into(),
+            collection_no: 386,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "阿尔托莉雅·卡斯特〔Berserker〕".into(),
             name_jp: "アルトリア・キャスター〔バーサーカー〕".into(),
             aliases: vec!["汇呆".into(), "水C呆".into(), "狂C呆".into(), "泳装C呆".into()],
@@ -243,6 +288,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_051".into(),
+            collection_no: 51,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "坂田金时".into(),
             name_jp: "坂田金時".into(),
             aliases: vec!["狂金时".into(), "金时".into(), "Golden".into()],
@@ -258,6 +306,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_312".into(),
+            collection_no: 312,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "妖精骑士兰斯洛特".into(),
             name_jp: "妖精騎士ランスロット".into(),
             aliases: vec!["妖兰".into(), "梅柳齐娜".into(), "Melusine".into()],
@@ -273,6 +324,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_268".into(),
+            collection_no: 268,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "太空伊什塔尔".into(),
             name_jp: "スペース・イシュタル".into(),
             aliases: vec!["仇凛".into(), "S凛".into(), "宇宙凛".into(), "Space Ishtar".into()],
@@ -288,6 +342,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_370".into(),
+            collection_no: 370,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "库库尔坎".into(),
             name_jp: "ククルカン".into(),
             aliases: vec!["库库".into(), "羽蛇神".into(), "Kukulkan".into()],
@@ -303,6 +360,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_351".into(),
+            collection_no: 351,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "阿尔奎特·布伦史塔德".into(),
             name_jp: "アーキタイプ：アース".into(),
             aliases: vec!["公主".into(), "地球姬".into(), "Arcueid".into()],
@@ -318,6 +378,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_385".into(),
+            collection_no: 385,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "救世主梣（雨之魔女托内莉可）".into(),
             name_jp: "救世主トネリコ".into(),
             aliases: vec!["梣".into(), "水妃".into(), "托内莉可".into(), "术摩根".into()],
@@ -333,6 +396,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_426".into(),
+            collection_no: 426,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "娄希".into(),
             name_jp: "ロウヒ".into(),
             aliases: vec!["北国魔女".into(), "绿狂".into(), "80充狂".into(), "Louhi".into()],
@@ -348,6 +414,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_166".into(),
+            collection_no: 166,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "BB".into(),
             name_jp: "BB".into(),
             aliases: vec!["小恶魔".into(), "四星BB".into(), "MoonCancer BB".into()],
@@ -363,6 +432,9 @@ pub fn builtin_servants() -> Vec<ServantRecord> {
         },
         ServantRecord {
             id: "svt_220".into(),
+            collection_no: 220,
+            face_url: String::new(),
+            region: ServerRegion::CN,
             name_cn: "BB〔SSR泳装〕".into(),
             name_jp: "BB〔水着〕".into(),
             aliases: vec!["水BB".into(), "锁卡BB".into(), "五星BB".into()],
@@ -761,9 +833,9 @@ pub fn default_presets() -> Vec<BattlePreset> {
         ],
         mystic_code_id: "mc_fragments_2004".into(),
         mystic_code_name: "2004年的碎片".into(),
-        waves: [
-            WavePlan {
-                wave_number: 1,
+        turns: vec![
+            TurnPlan {
+                turn_number: 1,
                 actions: vec![
                     WaveAction::ServantSkill {
                         id: "w1_a1".into(),
@@ -829,13 +901,15 @@ pub fn default_presets() -> Vec<BattlePreset> {
                 }],
                 card_strategy: CardStrategy {
                     priority: CardPriorityMode::ArtsFirst,
-                    prefer_weak: true,
+                    preferred_slots: vec![1, 2, 3],
+                    prefer_same_owner_brave_chain: true,
+                    prefer_weak: false,
                     allow_cleanup_turns: true,
                     max_cleanup_turns: 2,
                 },
             },
-            WavePlan {
-                wave_number: 2,
+            TurnPlan {
+                turn_number: 2,
                 actions: vec![
                     WaveAction::ServantSkill {
                         id: "w2_a1".into(),
@@ -860,13 +934,15 @@ pub fn default_presets() -> Vec<BattlePreset> {
                 }],
                 card_strategy: CardStrategy {
                     priority: CardPriorityMode::ArtsFirst,
-                    prefer_weak: true,
+                    preferred_slots: vec![1, 2, 3],
+                    prefer_same_owner_brave_chain: true,
+                    prefer_weak: false,
                     allow_cleanup_turns: true,
                     max_cleanup_turns: 2,
                 },
             },
-            WavePlan {
-                wave_number: 3,
+            TurnPlan {
+                turn_number: 3,
                 actions: vec![
                     WaveAction::ServantSkill {
                         id: "w3_a1".into(),
@@ -891,12 +967,16 @@ pub fn default_presets() -> Vec<BattlePreset> {
                 }],
                 card_strategy: CardStrategy {
                     priority: CardPriorityMode::BusterFirst,
-                    prefer_weak: true,
+                    preferred_slots: vec![1, 2, 3],
+                    prefer_same_owner_brave_chain: true,
+                    prefer_weak: false,
                     allow_cleanup_turns: true,
                     max_cleanup_turns: 3,
                 },
             },
         ],
+        overflow_action: OverflowTurnAction::AutoCleanup,
+        overflow_strategy: CardStrategy::default(),
         support: SupportConfig::default(),
         loop_policy: LoopPolicy {
             target_runs: 10,
@@ -950,9 +1030,9 @@ pub fn default_presets() -> Vec<BattlePreset> {
         ],
         mystic_code_id: "mc_decisive_battle".into(),
         mystic_code_name: "决战用迦勒底制服（新换人服）".into(),
-        waves: [
-            WavePlan {
-                wave_number: 1,
+        turns: vec![
+            TurnPlan {
+                turn_number: 1,
                 actions: vec![
                     WaveAction::ServantSkill {
                         id: "bw1_1".into(),
@@ -994,8 +1074,8 @@ pub fn default_presets() -> Vec<BattlePreset> {
                 }],
                 card_strategy: CardStrategy::default(),
             },
-            WavePlan {
-                wave_number: 2,
+            TurnPlan {
+                turn_number: 2,
                 actions: vec![
                     WaveAction::ServantSkill {
                         id: "bw2_1".into(),
@@ -1021,8 +1101,8 @@ pub fn default_presets() -> Vec<BattlePreset> {
                 }],
                 card_strategy: CardStrategy::default(),
             },
-            WavePlan {
-                wave_number: 3,
+            TurnPlan {
+                turn_number: 3,
                 actions: vec![
                     WaveAction::ServantSkill {
                         id: "bw3_1".into(),
@@ -1082,6 +1162,8 @@ pub fn default_presets() -> Vec<BattlePreset> {
                 card_strategy: CardStrategy::default(),
             },
         ],
+        overflow_action: OverflowTurnAction::AutoCleanup,
+        overflow_strategy: CardStrategy::default(),
         support: SupportConfig {
             class_tab: SupportClassTab::Assassin,
             recognition_mode: SupportRecognitionMode::ServantOnly,
@@ -1142,9 +1224,9 @@ pub fn default_presets() -> Vec<BattlePreset> {
         ],
         mystic_code_id: "mc_mages_assoc".into(),
         mystic_code_name: "魔术协会制服（20充洗牌服）".into(),
-        waves: [
-            WavePlan {
-                wave_number: 1,
+        turns: vec![
+            TurnPlan {
+                turn_number: 1,
                 actions: vec![WaveAction::ServantSkill {
                     id: "ag1_1".into(),
                     actor_slot: 1,
@@ -1160,8 +1242,8 @@ pub fn default_presets() -> Vec<BattlePreset> {
                 }],
                 card_strategy: CardStrategy::default(),
             },
-            WavePlan {
-                wave_number: 2,
+            TurnPlan {
+                turn_number: 2,
                 actions: vec![
                     WaveAction::ServantSkill {
                         id: "ag2_1".into(),
@@ -1211,8 +1293,8 @@ pub fn default_presets() -> Vec<BattlePreset> {
                 }],
                 card_strategy: CardStrategy::default(),
             },
-            WavePlan {
-                wave_number: 3,
+            TurnPlan {
+                turn_number: 3,
                 actions: vec![
                     WaveAction::ServantSkill {
                         id: "ag3_1".into(),
@@ -1247,6 +1329,8 @@ pub fn default_presets() -> Vec<BattlePreset> {
                 card_strategy: CardStrategy::default(),
             },
         ],
+        overflow_action: OverflowTurnAction::AutoCleanup,
+        overflow_strategy: CardStrategy::default(),
         support: SupportConfig::default(),
         loop_policy: LoopPolicy::default(),
     };

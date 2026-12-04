@@ -8,7 +8,8 @@ use image::{DynamicImage, ImageFormat, RgbaImage};
 
 use crate::data::{builtin_servants, default_presets};
 use crate::models::{
-    AppSettings, BattlePreset, ServantRecord, TemplateCategory, TemplateMeta,
+    AppSettings, BattlePreset, CraftEssenceRecord, ServantRecord, ServerRegion, TemplateCategory,
+    TemplateMeta,
 };
 
 #[derive(Clone)]
@@ -47,6 +48,7 @@ impl AppStorage {
 
     pub fn with_root(root_dir: PathBuf) -> Self {
         let _ = fs::create_dir_all(root_dir.join("templates"));
+        let _ = fs::create_dir_all(root_dir.join("catalog_icons"));
         let storage = Self { root_dir };
         storage.ensure_seeded();
         storage
@@ -66,6 +68,33 @@ impl AppStorage {
 
     fn extra_servants_path(&self) -> PathBuf {
         self.root_dir.join("servants_extra.json")
+    }
+
+    fn region_tag(region: ServerRegion) -> &'static str {
+        match region {
+            ServerRegion::JP => "jp",
+            ServerRegion::CN | ServerRegion::TW => "cn",
+        }
+    }
+
+    fn region_servants_path(&self, region: ServerRegion) -> PathBuf {
+        self.root_dir
+            .join(format!("catalog_servants_{}.json", Self::region_tag(region)))
+    }
+
+    fn region_ces_path(&self, region: ServerRegion) -> PathBuf {
+        self.root_dir
+            .join(format!("catalog_ces_{}.json", Self::region_tag(region)))
+    }
+
+    fn catalog_icon_path(&self, key: &str) -> PathBuf {
+        let safe: String = key
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
+            .collect();
+        self.root_dir
+            .join("catalog_icons")
+            .join(format!("{}.png", safe))
     }
 
     fn template_png_path(&self, id: &str) -> PathBuf {
@@ -97,10 +126,14 @@ impl AppStorage {
     }
 
     pub fn load_presets(&self) -> Vec<BattlePreset> {
-        fs::read_to_string(self.presets_path())
+        let mut presets: Vec<BattlePreset> = fs::read_to_string(self.presets_path())
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_else(default_presets)
+            .unwrap_or_else(default_presets);
+        for p in &mut presets {
+            p.normalize();
+        }
+        presets
     }
 
     pub fn save_presets(&self, presets: &[BattlePreset]) -> Result<(), String> {
@@ -109,6 +142,7 @@ impl AppStorage {
     }
 
     pub fn upsert_preset(&self, mut preset: BattlePreset) -> Result<Vec<BattlePreset>, String> {
+        preset.normalize();
         preset.updated_at = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
         let mut list = self.load_presets();
         if let Some(existing) = list.iter_mut().find(|p| p.id == preset.id) {
@@ -186,17 +220,85 @@ impl AppStorage {
     }
 
     pub fn load_all_servants(&self) -> Vec<ServantRecord> {
+        let settings = self.load_settings();
+        self.load_all_servants_for_region(settings.server_region)
+    }
+
+    pub fn load_all_servants_for_region(&self, region: ServerRegion) -> Vec<ServantRecord> {
         let mut base = builtin_servants();
+        if let Ok(raw) = fs::read_to_string(self.region_servants_path(region)) {
+            if let Ok(synced) = serde_json::from_str::<Vec<ServantRecord>>(&raw) {
+                for svt in synced {
+                    if let Some(existing) = base.iter_mut().find(|b| {
+                        (b.collection_no > 0 && b.collection_no == svt.collection_no)
+                            || b.id == svt.id
+                            || b.name_cn == svt.name_cn
+                    }) {
+                        if existing.face_url.is_empty() && !svt.face_url.is_empty() {
+                            existing.face_url = svt.face_url;
+                        }
+                        if region == ServerRegion::JP && !svt.name_jp.is_empty() {
+                            existing.name_jp = svt.name_jp;
+                        }
+                    } else {
+                        base.push(svt);
+                    }
+                }
+            }
+        }
         if let Ok(raw) = fs::read_to_string(self.extra_servants_path()) {
             if let Ok(extra) = serde_json::from_str::<Vec<ServantRecord>>(&raw) {
                 for svt in extra {
-                    if !base.iter().any(|b| b.id == svt.id || b.name_cn == svt.name_cn) {
+                    if !base.iter().any(|b| {
+                        b.id == svt.id
+                            || b.name_cn == svt.name_cn
+                            || (b.collection_no > 0 && b.collection_no == svt.collection_no)
+                    }) {
                         base.push(svt);
                     }
                 }
             }
         }
         base
+    }
+
+    pub fn save_region_servants(
+        &self,
+        region: ServerRegion,
+        servants: &[ServantRecord],
+    ) -> Result<(), String> {
+        let json = serde_json::to_string(servants).map_err(|e| e.to_string())?;
+        fs::write(self.region_servants_path(region), json).map_err(|e| e.to_string())
+    }
+
+    pub fn load_region_craft_essences(&self, region: ServerRegion) -> Vec<CraftEssenceRecord> {
+        fs::read_to_string(self.region_ces_path(region))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save_region_craft_essences(
+        &self,
+        region: ServerRegion,
+        ces: &[CraftEssenceRecord],
+    ) -> Result<(), String> {
+        let json = serde_json::to_string(ces).map_err(|e| e.to_string())?;
+        fs::write(self.region_ces_path(region), json).map_err(|e| e.to_string())
+    }
+
+    pub fn load_catalog_icon(&self, key: &str) -> Option<RgbaImage> {
+        image::open(self.catalog_icon_path(key))
+            .ok()
+            .map(|img| img.to_rgba8())
+    }
+
+    pub fn save_catalog_icon(&self, key: &str, rgba: &RgbaImage) -> Result<(), String> {
+        let mut bytes = Vec::new();
+        DynamicImage::ImageRgba8(rgba.clone())
+            .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
+            .map_err(|e| e.to_string())?;
+        fs::write(self.catalog_icon_path(key), bytes).map_err(|e| e.to_string())
     }
 
     pub fn merge_extra_servants(&self, incoming: Vec<ServantRecord>) -> Result<usize, String> {
